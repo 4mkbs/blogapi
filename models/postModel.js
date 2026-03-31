@@ -38,4 +38,13 @@ postSchema.pre("save", function (next) {
   next();
 });
 
+// Add text index for search functionality
+postSchema.index({
+  title: "text",
+  excerpt: "text",
+  content: "text",
+  tags: "text",
+  category: "text",
+});
+
 export default mongoose.model("Post", postSchema);

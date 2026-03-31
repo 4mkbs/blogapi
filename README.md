@@ -1,0 +1,121 @@
+# Blog API
+
+Express + MongoDB backend for the blog platform.
+
+## Overview
+
+This API provides:
+
+- User registration and login with JWT auth
+- Protected profile read/update routes
+- CRUD operations for posts
+- Post slug support for SEO-friendly URLs
+- Related posts endpoint
+- Search with text index and regex fallback
+- Authorization checks for update/delete ownership
+
+## Tech Stack
+
+- Node.js
+- Express 5
+- MongoDB + Mongoose
+- JWT
+- bcrypt
+
+## Prerequisites
+
+- Node.js 18+
+- MongoDB instance (local or Atlas)
+
+## Setup
+
+1. Install dependencies:
+
+```bash
+npm install
+```
+
+2. Create .env file:
+
+```env
+PORT=5000
+MONGO_URI=your_mongodb_connection_string
+JWT_SECRET=your_jwt_secret
+NODE_ENV=development
+```
+
+3. Run API server:
+
+```bash
+npm run dev
+```
+
+API runs on http://localhost:5000
+
+## Available Scripts
+
+- npm run start: Start server with node
+- npm run dev: Start server with nodemon
+- npm test: Placeholder test script
+
+## Base Routes
+
+- GET /: API health message
+- /api/users: User/auth routes
+- /api/posts: Post routes
+
+## User Endpoints
+
+- POST /api/users/register
+- POST /api/users/login
+- GET /api/users/profile (protected)
+- PUT /api/users/profile (protected)
+
+## Post Endpoints
+
+- GET /api/posts
+  - Query params:
+    - category
+    - tag
+    - search
+- GET /api/posts/slug/:slug
+- GET /api/posts/:id
+- GET /api/posts/:id/related
+- POST /api/posts (protected)
+- PUT /api/posts/:id (protected)
+- DELETE /api/posts/:id (protected)
+
+## Search Behavior
+
+When `search` query param is passed:
+
+1. API attempts MongoDB text search first (`$text`)
+2. If text search cannot be applied, it falls back to regex search across title, excerpt, content, and tags
+
+A text index is defined in the post model to support efficient full-text search.
+
+## Authorization Notes
+
+- Protected routes require `Authorization: Bearer <token>`
+- Update/delete post routes verify authenticated user and post ownership
+- Missing or invalid token returns unauthorized response
+
+## Example Requests
+
+Get posts:
+
+```bash
+curl -s "http://localhost:5000/api/posts"
+```
+
+Search posts:
+
+```bash
+curl -s "http://localhost:5000/api/posts?search=linux"
+```
+
+Get post by slug:
+
+```bash
+curl -s "http://localhost:5000/api/posts/slug/linux"
+```
