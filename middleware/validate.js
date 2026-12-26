@@ -1,0 +1,115 @@
+import { body, matchedData, param, query, validationResult } from "express-validator";
+
+// Runs the given rules, answers 400 with every failed field, and exposes only
+// validated values as req.valid.
+const validate = (rules) => [
+  ...rules,
+  (req, res, next) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      const details = errors
+        .array({ onlyFirstError: true })
+        .map(({ path, msg }) => ({ field: path, message: msg }));
+      return res.status(400).json({ message: details[0].message, errors: details });
+    }
+    req.valid = matchedData(req);
+    next();
+  },
+];
+
+const text = (chain, label, max) =>
+  chain
+    .isString()
+    .withMessage(`${label} must be text`)
+    .bail()
+    .trim()
+    .isLength({ max })
+    .withMessage(`${label} cannot exceed ${max} characters`);
+
+const requiredText = (chain, label, max) =>
+  text(chain.exists({ values: "null" }).withMessage(`${label} is required`).bail(), label, max)
+    .notEmpty()
+    .withMessage(`${label} is required`);
+
+// The forms send "" to clear a URL
+const optionalUrl = (field, label) =>
+  body(field)
+    .optional({ values: "falsy" })
+    .isString()
+    .bail()
+    .isURL({ protocols: ["http", "https"], require_protocol: true })
+    .withMessage(`${label} must be an http or https URL`);
+
+const email = () =>
+  body("email")
+    .isString()
+    .withMessage("A valid email is required")
+    .bail()
+    .trim()
+    .isEmail()
+    .withMessage("A valid email is required");
+
+const postRules = (textRule) => [
+  textRule(body("title"), "Title", 200),
+  textRule(body("content"), "Content", 50000),
+  text(body("excerpt").optional({ values: "null" }), "Excerpt", 500),
+  text(body("category").optional({ values: "null" }), "Category", 50),
+  optionalUrl("coverImage", "Cover image"),
+  body("tags")
+    .optional({ values: "null" })
+    .isArray({ max: 10 })
+    .withMessage("Tags must be a list of at most 10 items"),
+  text(body("tags.*"), "Tag", 30).notEmpty().withMessage("Tags cannot be empty"),
+];
+
+export const validateRegister = validate([
+  requiredText(body("name"), "Name", 100),
+  email(),
+  body("password")
+    .isString()
+    .withMessage("Password is required")
+    .bail()
+    .isLength({ min: 8 })
+    .withMessage("Password must be at least 8 characters")
+    // bcrypt ignores everything after 72 bytes
+    .isByteLength({ max: 72 })
+    .withMessage("Password is too long"),
+]);
+
+export const validateLogin = validate([
+  email(),
+  body("password").isString().withMessage("Password is required").bail().notEmpty()
+    .withMessage("Password is required"),
+]);
+
+export const validateProfile = validate([
+  requiredText(body("name"), "Name", 100),
+  text(body("bio").optional({ values: "null" }), "Bio", 500),
+  optionalUrl("avatar", "Avatar"),
+]);
+
+export const validateCreatePost = validate(postRules(requiredText));
+
+export const validateUpdatePost = validate([
+  param("id").isMongoId().withMessage("Invalid post id"),
+  ...postRules((chain, label, max) =>
+    text(chain.optional(), label, max).notEmpty().withMessage(`${label} is required`)
+  ),
+]);
+
+export const validatePostId = validate([
+  param("id").isMongoId().withMessage("Invalid post id"),
+]);
+
+export const validatePostQuery = validate([
+  text(query("search").optional(), "Search", 100),
+  text(query("category").optional(), "Category", 50),
+  text(query("tag").optional(), "Tag", 30),
+  query("author").optional().isMongoId().withMessage("Invalid author id"),
+  query("page").optional().isInt({ min: 1, max: 100000 }).withMessage("Invalid page").toInt(),
+  query("limit")
+    .optional()
+    .isInt({ min: 1, max: 50 })
+    .withMessage("Limit must be between 1 and 50")
+    .toInt(),
+]);

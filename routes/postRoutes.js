@@ -10,15 +10,25 @@ import {
 } from "../controllers/postController.js";
 import { protect } from "../middleware/authMiddleware.js";
 
+import {
+  validateCreatePost,
+  validatePostId,
+  validatePostQuery,
+  validateUpdatePost,
+} from "../middleware/validate.js";
+
 const router = express.Router();
 
-router.route("/").get(getPosts).post(protect, createPost);
+router
+  .route("/")
+  .get(validatePostQuery, getPosts)
+  .post(protect, validateCreatePost, createPost);
 router.get("/slug/:slug", getPostBySlug);
-router.get("/:id/related", getRelatedPosts);
+router.get("/:id/related", validatePostId, getRelatedPosts);
 router
   .route("/:id")
-  .get(getPost)
-  .put(protect, updatePost)
-  .delete(protect, deletePost);
+  .get(validatePostId, getPost)
+  .put(protect, validateUpdatePost, updatePost)
+  .delete(protect, validatePostId, deletePost);
 
 export default router;

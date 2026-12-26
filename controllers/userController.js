@@ -6,7 +6,7 @@ const generateToken = (id) => {
 };
 
 export const registerUser = async (req, res) => {
-  const { name, email, password } = req.body;
+  const { name, email, password } = req.valid;
 
   try {
     const userExists = await User.findOne({ email });
@@ -32,7 +32,7 @@ export const registerUser = async (req, res) => {
 };
 
 export const loginUser = async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password } = req.valid;
   const user = await User.findOne({ email });
 
   if (user && (await user.matchPassword(password))) {
@@ -61,7 +61,7 @@ export const getProfile = async (req, res) => {
 
 export const updateProfile = async (req, res) => {
   try {
-    const { name, avatar, bio } = req.body;
+    const { name, avatar, bio } = req.valid;
     const user = await User.findByIdAndUpdate(
       req.user._id,
       { name, avatar, bio },

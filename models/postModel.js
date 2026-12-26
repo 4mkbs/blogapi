@@ -1,4 +1,14 @@
+import { randomBytes } from "node:crypto";
 import mongoose from "mongoose";
+
+// Keeps letters of every script. \p{M} covers Bangla vowel signs.
+const slugify = (title) =>
+  title
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}\s-]/gu, "")
+    .trim()
+    .replace(/[\s-]+/g, "-") || "post";
 
 const postSchema = new mongoose.Schema(
   {
@@ -19,14 +29,11 @@ const postSchema = new mongoose.Schema(
 );
 
 // Generate slug & excerpt before save if missing
-postSchema.pre("save", function (next) {
+postSchema.pre("save", async function () {
   if (!this.slug && this.title) {
-    this.slug = this.title
-      .toLowerCase()
-      .replace(/[^a-z0-9\s-]/g, "")
-      .trim()
-      .replace(/\s+/g, "-")
-      .replace(/-+/g, "-");
+    const slug = slugify(this.title);
+    const taken = await this.constructor.exists({ slug });
+    this.slug = taken ? `${slug}-${randomBytes(3).toString("hex")}` : slug;
   }
   if (!this.excerpt && this.content) {
     this.excerpt = this.content
@@ -35,7 +42,6 @@ postSchema.pre("save", function (next) {
       .trim();
     if (this.content.length > 180) this.excerpt += "...";
   }
-  next();
 });
 
 // Add text index for search functionality

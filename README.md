@@ -56,7 +56,8 @@ API runs on http://localhost:5000
 
 - npm run start: Start server with node
 - npm run dev: Start server with nodemon
-- npm test: Placeholder test script
+- npm test: API tests. Uses database `blogapi_test` on MONGODB_TEST_URI (default: local MongoDB)
+- npm run seed:posts: Add the demo posts; never deletes anything
 
 ## Base Routes
 
@@ -78,6 +79,8 @@ API runs on http://localhost:5000
     - category
     - tag
     - search
+    - author
+    - page, limit: return `{ posts, pagination }` instead of a plain array
 - GET /api/posts/slug/:slug
 - GET /api/posts/:id
 - GET /api/posts/:id/related
@@ -90,7 +93,7 @@ API runs on http://localhost:5000
 When `search` query param is passed:
 
 1. API attempts MongoDB text search first (`$text`)
-2. If text search cannot be applied, it falls back to regex search across title, excerpt, content, and tags
+2. If text search finds nothing or cannot be applied, it falls back to regex search across title, excerpt, content, category, and tags
 
 A text index is defined in the post model to support efficient full-text search.
 

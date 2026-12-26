@@ -1,47 +1,59 @@
 import Post from "../models/postModel.js";
 
+const AUTHOR_FIELDS = "name avatar";
+const DEFAULT_PAGE_SIZE = 12;
+
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 export const createPost = async (req, res) => {
   try {
-    const post = await Post.create({ ...req.body, author: req.user._id });
+    const post = await Post.create({ ...req.valid, author: req.user._id });
     res.status(201).json(post);
   } catch (error) {
     res.status(400).json({ message: error.message });
   }
 };
 
+// Whole-word text search first. If it finds nothing, match parts of words.
+const buildSearchFilter = async (filter, search) => {
+  const textFilter = { ...filter, $text: { $search: search } };
+  try {
+    if (await Post.exists(textFilter)) return textFilter;
+  } catch {
+    // The text index is missing or still building
+  }
+  const pattern = { $regex: escapeRegex(search), $options: "i" };
+  const fields = ["title", "excerpt", "content", "category", "tags"];
+  return { ...filter, $or: fields.map((field) => ({ [field]: pattern })) };
+};
+
+// With ?page the response is { posts, pagination }. Without it, every match is
+// returned as a plain array, which older clients expect.
 export const getPosts = async (req, res) => {
   try {
-    // Optional filters: category, tag, search
-    const { category, tag, search } = req.query;
-    const query = {};
-    if (category) query.category = category;
-    if (tag) query.tags = tag;
+    const { category, tag, author, search, page, limit = DEFAULT_PAGE_SIZE } = req.valid;
+    let filter = {};
+    if (category) filter.category = category;
+    if (tag) filter.tags = tag;
+    if (author) filter.author = author;
+    if (search) filter = await buildSearchFilter(filter, search);
 
-    // Use text search if available, fallback to regex if text search fails
-    if (search) {
-      try {
-        // Try text search first (requires text index)
-        query.$text = { $search: search };
-        const posts = await Post.find(query)
-          .sort({ createdAt: -1 })
-          .populate("author", "name email");
-        return res.json(posts);
-      } catch (textSearchErr) {
-        // Fallback: regex search if text index not available or fails
-        delete query.$text;
-        query.$or = [
-          { title: { $regex: search, $options: "i" } },
-          { excerpt: { $regex: search, $options: "i" } },
-          { content: { $regex: search, $options: "i" } },
-          { tags: { $regex: search, $options: "i" } },
-        ];
-      }
-    }
+    // _id breaks ties, so posts never repeat or go missing between pages
+    const find = Post.find(filter)
+      .sort({ createdAt: -1, _id: -1 })
+      .populate("author", AUTHOR_FIELDS);
 
-    const posts = await Post.find(query)
-      .sort({ createdAt: -1 })
-      .populate("author", "name email");
-    res.json(posts);
+    if (!page) return res.json(await find);
+
+    const [posts, total] = await Promise.all([
+      find.skip((page - 1) * limit).limit(limit),
+      Post.countDocuments(filter),
+    ]);
+    const totalPages = Math.ceil(total / limit);
+    res.json({
+      posts,
+      pagination: { page, limit, total, totalPages, hasNext: page < totalPages },
+    });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -50,7 +62,7 @@ export const getPosts = async (req, res) => {
 export const getPost = async (req, res) => {
   const post = await Post.findById(req.params.id).populate(
     "author",
-    "name email"
+    AUTHOR_FIELDS
   );
   if (!post) return res.status(404).json({ message: "Post not found" });
   res.json(post);
@@ -59,7 +71,7 @@ export const getPost = async (req, res) => {
 export const getPostBySlug = async (req, res) => {
   const post = await Post.findOne({ slug: req.params.slug }).populate(
     "author",
-    "name email"
+    AUTHOR_FIELDS
   );
   if (!post) return res.status(404).json({ message: "Post not found" });
   res.json(post);
@@ -77,18 +89,17 @@ export const getRelatedPosts = async (req, res) => {
     : { _id: { $ne: current._id } };
   const related = await Post.find(query)
     .sort({ createdAt: -1 })
-    .populate("author", "name email")
+    .populate("author", AUTHOR_FIELDS)
     .limit(8);
   res.json(related);
 };
 
 export const updatePost = async (req, res) => {
   try {
-    if (!req.user) return res.status(401).json({ message: "Unauthorized" });
     const post = await Post.findById(req.params.id);
     if (!post) return res.status(404).json({ message: "Post not found" });
     if (post.author.toString() !== req.user._id.toString())
-      return res.status(401).json({ message: "Not authorized" });
+      return res.status(403).json({ message: "Not authorized" });
 
     const fields = [
       "title",
@@ -99,7 +110,7 @@ export const updatePost = async (req, res) => {
       "excerpt",
     ];
     fields.forEach((f) => {
-      if (req.body[f] !== undefined) post[f] = req.body[f];
+      if (req.valid[f] !== undefined) post[f] = req.valid[f];
     });
     const updated = await post.save();
     res.json(updated);
@@ -110,11 +121,10 @@ export const updatePost = async (req, res) => {
 
 export const deletePost = async (req, res) => {
   try {
-    if (!req.user) return res.status(401).json({ message: "Unauthorized" });
     const post = await Post.findById(req.params.id);
     if (!post) return res.status(404).json({ message: "Post not found" });
     if (post.author.toString() !== req.user._id.toString())
-      return res.status(401).json({ message: "Not authorized" });
+      return res.status(403).json({ message: "Not authorized" });
 
     await post.deleteOne();
     res.json({ message: "Post deleted" });

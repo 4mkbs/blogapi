@@ -7,11 +7,18 @@ import {
 } from "../controllers/userController.js";
 import { protect } from "../middleware/authMiddleware.js";
 
+import { authLimiter } from "../middleware/rateLimit.js";
+import {
+  validateLogin,
+  validateProfile,
+  validateRegister,
+} from "../middleware/validate.js";
+
 const router = express.Router();
 
-router.post("/register", registerUser);
-router.post("/login", loginUser);
+router.post("/register", authLimiter, validateRegister, registerUser);
+router.post("/login", authLimiter, validateLogin, loginUser);
 router.get("/profile", protect, getProfile);
-router.put("/profile", protect, updateProfile);
+router.put("/profile", protect, validateProfile, updateProfile);
 
 export default router;
