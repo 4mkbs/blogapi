@@ -193,3 +193,15 @@ test("public responses do not reveal author emails", async () => {
   assert.equal(body[0].author.name, "writer");
   assert.equal(body[0].author.email, undefined);
 });
+
+test("categories are listed with counts, without empty ones", async () => {
+  const { user } = await createUser();
+  const categories = ["প্রযুক্তি", "প্রযুক্তি", "ইতিহাস", "", undefined];
+  await Post.create(
+    categories.map((category, i) => ({ title: `P${i}`, content: "x", category, author: user }))
+  );
+  assert.deepEqual((await call("GET", "/posts/categories")).body, [
+    { name: "প্রযুক্তি", count: 2 },
+    { name: "ইতিহাস", count: 1 },
+  ]);
+});

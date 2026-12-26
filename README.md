@@ -81,6 +81,7 @@ API runs on http://localhost:5000
     - search
     - author
     - page, limit: return `{ posts, pagination }` instead of a plain array
+- GET /api/posts/categories: categories in use, with post counts
 - GET /api/posts/slug/:slug
 - GET /api/posts/:id
 - GET /api/posts/:id/related

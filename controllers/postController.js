@@ -59,6 +59,17 @@ export const getPosts = async (req, res) => {
   }
 };
 
+// Categories in use, most posts first
+export const getCategories = async (req, res) => {
+  const categories = await Post.aggregate([
+    { $match: { category: { $nin: [null, ""] } } },
+    { $group: { _id: "$category", count: { $sum: 1 } } },
+    { $sort: { count: -1, _id: 1 } },
+    { $project: { _id: 0, name: "$_id", count: 1 } },
+  ]);
+  res.json(categories);
+};
+
 export const getPost = async (req, res) => {
   const post = await Post.findById(req.params.id).populate(
     "author",

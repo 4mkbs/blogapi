@@ -7,7 +7,7 @@ Covers this repo (`blogapi`) and the client (`blog`).
 | Claim | Before | On `fix/resume-claims` |
 |---|---|---|
 | Structured validation middleware | None | `middleware/validate.js` on every route that takes input |
-| Search, category and tag filtering | In the API, but the client filtered demo posts in the browser | Search runs in the API over all posts |
+| Search, category and tag filtering | In the API, but the client filtered demo posts in the browser | Search and filters run in the API over all posts, with controls in the UI |
 | RESTful CRUD, JWT, bcrypt | Present | Tokens of deleted users are now rejected |
 
 Also fixed:
@@ -24,23 +24,27 @@ Also fixed:
    looking empty, run `pnpm seed:posts` with the production `MONGO_URI`. It only
    adds missing posts and never deletes.
 
+## Done after the first round
+
+- Category and tag filters are in the UI and the URL. They combine with each other
+  and with search, and survive a reload.
+- Authors can set tags in the dashboard.
+
 ## Known gaps, in priority order
 
-1. **No category or tag pages.** The API filters by both, but the UI has no
-   control for either. Needed for the resume's "category and tag-based filtering".
-2. **The dashboard cannot set tags**, and loads all of the author's posts at once.
-3. **JWT is in `localStorage` for 30 days.** Reuse the cookie and rotation design
+1. **JWT is in `localStorage` for 30 days.** Reuse the cookie and rotation design
    from the RBAC project.
-4. **Share buttons do nothing.** Implement or remove them.
-5. **Three existing lint errors** (state set inside effects) in `AuthContext`,
+2. **The dashboard loads all of the author's posts at once.**
+3. **Share buttons do nothing.** Implement or remove them.
+4. **Three existing lint errors** (state set inside effects) in `AuthContext`,
    `DashboardPage` and `ProfilePage`.
 
 ## Milestones
 
 | Milestone | Done when |
 |---|---|
-| 1. Filters | Category and tag are in the URL, combine with search, and survive reload |
-| 2. Editor | Markdown with preview, tags, drafts and autosave |
+| 1. Sessions | Refresh cookie with rotation; no token in `localStorage` |
+| 2. Editor | Markdown with preview, drafts and autosave |
 | 3. SEO | Server-rendered posts with Open Graph tags and a sitemap |
 | 4. CI | Tests, lint and build run on every pull request |
 

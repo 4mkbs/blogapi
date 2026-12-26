@@ -2,6 +2,7 @@ import express from "express";
 import {
   createPost,
   getPosts,
+  getCategories,
   getPost,
   getPostBySlug,
   getRelatedPosts,
@@ -23,6 +24,7 @@ router
   .route("/")
   .get(validatePostQuery, getPosts)
   .post(protect, validateCreatePost, createPost);
+router.get("/categories", getCategories);
 router.get("/slug/:slug", getPostBySlug);
 router.get("/:id/related", validatePostId, getRelatedPosts);
 router
