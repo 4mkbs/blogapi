@@ -18,9 +18,11 @@ Also fixed:
 
 ## Before deploying
 
-1. Deploy the API first, then the client. The old client works with the new API,
-   but the new client needs the new API.
-2. The demo posts no longer ship with the client. To keep the live site from
+1. Deploy the API first and the client right after. With the new API, the old
+   client signs people out after 15 minutes. Everyone has to sign in once.
+2. If the client's address is not `https://mkbsblog.vercel.app`, set `CLIENT_URL`
+   on the API. Otherwise signing in is refused. `VITE_API_URL` is no longer used.
+3. The demo posts no longer ship with the client. To keep the live site from
    looking empty, run `pnpm seed:posts` with the production `MONGO_URI`. It only
    adds missing posts and never deletes.
 
@@ -29,24 +31,24 @@ Also fixed:
 - Category and tag filters are in the UI and the URL. They combine with each other
   and with search, and survive a reload.
 - Authors can set tags in the dashboard.
+- Sessions use a rotating refresh token in an httpOnly cookie and a 15-minute
+  access token in memory. Nothing secret is in `localStorage`.
+- The dashboard loads posts page by page, and the share buttons work.
+- Tests, lint and build run on every pull request, with no lint errors.
 
 ## Known gaps, in priority order
 
-1. **JWT is in `localStorage` for 30 days.** Reuse the cookie and rotation design
-   from the RBAC project.
-2. **The dashboard loads all of the author's posts at once.**
-3. **Share buttons do nothing.** Implement or remove them.
-4. **Three existing lint errors** (state set inside effects) in `AuthContext`,
-   `DashboardPage` and `ProfilePage`.
+1. **Shared links have no preview.** The page is rendered in the browser, so
+   Facebook and search engines see no title or image.
+2. **Rate limits live in process memory**, so on serverless they reset and are
+   not shared.
 
 ## Milestones
 
 | Milestone | Done when |
 |---|---|
-| 1. Sessions | Refresh cookie with rotation; no token in `localStorage` |
-| 2. Editor | Markdown with preview, drafts and autosave |
-| 3. SEO | Server-rendered posts with Open Graph tags and a sitemap |
-| 4. CI | Tests, lint and build run on every pull request |
+| 1. Editor | Markdown with preview, drafts and autosave |
+| 2. SEO | Server-rendered posts with Open Graph tags and a sitemap |
 
-This is the most common kind of portfolio project. Finish milestone 1, then put
-time into the new projects instead.
+This is the most common kind of portfolio project, so put time into the new
+projects before these.

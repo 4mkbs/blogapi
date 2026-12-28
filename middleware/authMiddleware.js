@@ -1,5 +1,4 @@
-import jwt from "jsonwebtoken";
-import User from "../models/userModel.js";
+import { userFromAccessToken } from "../services/sessions.js";
 
 export const protect = async (req, res, next) => {
   const [scheme, token] = (req.headers.authorization || "").split(" ");
@@ -7,16 +6,9 @@ export const protect = async (req, res, next) => {
     return res.status(401).json({ message: "Not authorized, no token" });
   }
 
-  let decoded;
-  try {
-    decoded = jwt.verify(token, process.env.JWT_SECRET);
-  } catch {
-    return res.status(401).json({ message: "Not authorized, token failed" });
-  }
-
-  req.user = await User.findById(decoded.id).select("-password");
+  req.user = await userFromAccessToken(token);
   if (!req.user) {
-    return res.status(401).json({ message: "Not authorized, user no longer exists" });
+    return res.status(401).json({ message: "Not authorized, token failed" });
   }
   next();
 };

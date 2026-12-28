@@ -41,6 +41,7 @@ npm install
 PORT=5000
 MONGO_URI=your_mongodb_connection_string
 JWT_SECRET=your_jwt_secret
+CLIENT_URL=http://localhost:5173
 NODE_ENV=development
 ```
 
@@ -69,6 +70,8 @@ API runs on http://localhost:5000
 
 - POST /api/users/register
 - POST /api/users/login
+- POST /api/users/refresh: new access token; uses the cookie
+- POST /api/users/logout: end this session; uses the cookie
 - GET /api/users/profile (protected)
 - PUT /api/users/profile (protected)
 
@@ -100,6 +103,9 @@ A text index is defined in the post model to support efficient full-text search.
 
 ## Authorization Notes
 
+- Signing in returns a 15-minute access token and sets a 30-day refresh token in an httpOnly cookie
+- Each refresh token works once. Using an old one again ends that session
+- Cookie routes accept only the client's `Origin` (`CLIENT_URL`, default `https://mkbsblog.vercel.app`)
 - Protected routes require `Authorization: Bearer <token>`
 - Update/delete post routes verify authenticated user and post ownership
 - Missing or invalid token returns unauthorized response
