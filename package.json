@@ -4,7 +4,7 @@
   "description": "",
   "main": "server.js",
   "scripts": {
-    "test": "node --test",
+    "test": "node --test \"test/*.test.js\"",
     "migrate:posts": "node scripts/migratePosts.js",
     "seed:posts": "node scripts/seedPosts.js",
     "make:admin": "node scripts/makeAdmin.js",
