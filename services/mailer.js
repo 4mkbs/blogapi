@@ -10,10 +10,9 @@ export const sendMail = async ({ to, subject, text }) => {
     console.log(`\n--- Email to ${to} ---\n${subject}\n\n${text}\n---\n`);
     return;
   }
-  transport ??= nodemailer.createTransport(process.env.SMTP_URL, {
-    from: process.env.MAIL_FROM,
-    connectionTimeout: 10_000,
-    socketTimeout: 10_000,
-  });
+  transport ??= nodemailer.createTransport(
+    { url: process.env.SMTP_URL, connectionTimeout: 10_000, socketTimeout: 10_000 },
+    { from: process.env.MAIL_FROM }
+  );
   await transport.sendMail({ to, subject, text });
 };
