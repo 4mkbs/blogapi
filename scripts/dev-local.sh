@@ -10,6 +10,8 @@ command -v mongod >/dev/null || { echo "Install MongoDB first: https://www.mongo
 export PORT=5000 NODE_ENV=development CLIENT_URL="${CLIENT_URL:-http://localhost:5173}"
 export MONGO_URI="mongodb://127.0.0.1:27018/blog_local"
 export UPLOAD_DIR="$PWD/.local-uploads"
+# Empty, so that values in .env are not used: pictures and emails stay on this computer
+export CLOUDINARY_URL= SMTP_URL=
 # Emails are printed here instead of sent
 export MAIL_CONSOLE=1
 export JWT_SECRET="only-for-local-use"
