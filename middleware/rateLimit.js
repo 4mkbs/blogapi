@@ -12,6 +12,7 @@ const limiter = (name, minutes, limit, message) =>
   });
 
 export const authLimiter = limiter("auth", 15, 20, "Too many attempts, please try again later");
+export const uploadLimiter = limiter("upload", 60, 60, "Too many uploads, please try again later");
 export const messageLimiter = limiter(
   "message",
   60,

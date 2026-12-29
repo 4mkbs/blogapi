@@ -1,16 +1,20 @@
-import Post from "../models/postModel.js";
+import Post, { PUBLIC } from "../models/postModel.js";
 
 const AUTHOR_FIELDS = "name avatar";
 const DEFAULT_PAGE_SIZE = 12;
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+const errorMessage = (error) =>
+  Object.values(error.errors ?? {})[0]?.message ?? "Something went wrong";
+
 export const createPost = async (req, res) => {
   try {
     const post = await Post.create({ ...req.valid, author: req.user._id });
     res.status(201).json(post);
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    if (error.name !== "ValidationError") throw error;
+    res.status(400).json({ message: errorMessage(error) });
   }
 };
 
@@ -27,12 +31,21 @@ const buildSearchFilter = async (filter, search) => {
   return { ...filter, $or: fields.map((field) => ({ [field]: pattern })) };
 };
 
+const toPage = async (find, filter, page, limit) => {
+  const [posts, total] = await Promise.all([
+    find.skip((page - 1) * limit).limit(limit),
+    Post.countDocuments(filter),
+  ]);
+  const totalPages = Math.ceil(total / limit);
+  return { posts, pagination: { page, limit, total, totalPages, hasNext: page < totalPages } };
+};
+
 // With ?page the response is { posts, pagination }. Without it, every match is
 // returned as a plain array, which older clients expect.
 export const getPosts = async (req, res) => {
   try {
     const { category, tag, author, search, page, limit = DEFAULT_PAGE_SIZE } = req.valid;
-    let filter = {};
+    let filter = { ...PUBLIC };
     if (category) filter.category = category;
     if (tag) filter.tags = tag;
     if (author) filter.author = author;
@@ -40,29 +53,37 @@ export const getPosts = async (req, res) => {
 
     // _id breaks ties, so posts never repeat or go missing between pages
     const find = Post.find(filter)
-      .sort({ createdAt: -1, _id: -1 })
+      .sort({ publishedAt: -1, _id: -1 })
       .populate("author", AUTHOR_FIELDS);
 
     if (!page) return res.json(await find);
 
-    const [posts, total] = await Promise.all([
-      find.skip((page - 1) * limit).limit(limit),
-      Post.countDocuments(filter),
-    ]);
-    const totalPages = Math.ceil(total / limit);
-    res.json({
-      posts,
-      pagination: { page, limit, total, totalPages, hasNext: page < totalPages },
-    });
+    res.json(await toPage(find, filter, page, limit));
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: errorMessage(error) });
   }
+};
+
+/** The signed-in person's own posts, with drafts, last changed first. */
+export const getMyPosts = async (req, res) => {
+  const { status, page = 1, limit = DEFAULT_PAGE_SIZE } = req.valid;
+  const filter = { author: req.user._id, ...PUBLIC };
+  if (status === "all") delete filter.status;
+  else if (status === "draft") filter.status = "draft";
+  const find = Post.find(filter).select("-content").sort({ updatedAt: -1, _id: -1 });
+  res.json(await toPage(find, filter, page, limit));
+};
+
+export const getMyPost = async (req, res) => {
+  const post = await Post.findOne({ _id: req.params.id, author: req.user._id });
+  if (!post) return res.status(404).json({ message: "Post not found" });
+  res.json(post);
 };
 
 // Categories in use, most posts first
 export const getCategories = async (req, res) => {
   const categories = await Post.aggregate([
-    { $match: { category: { $nin: [null, ""] } } },
+    { $match: { ...PUBLIC, category: { $nin: [null, ""] } } },
     { $group: { _id: "$category", count: { $sum: 1 } } },
     { $sort: { count: -1, _id: 1 } },
     { $project: { _id: 0, name: "$_id", count: 1 } },
@@ -71,7 +92,7 @@ export const getCategories = async (req, res) => {
 };
 
 export const getPost = async (req, res) => {
-  const post = await Post.findById(req.params.id).populate(
+  const post = await Post.findOne({ _id: req.params.id, ...PUBLIC }).populate(
     "author",
     AUTHOR_FIELDS
   );
@@ -80,7 +101,7 @@ export const getPost = async (req, res) => {
 };
 
 export const getPostBySlug = async (req, res) => {
-  const post = await Post.findOne({ slug: req.params.slug }).populate(
+  const post = await Post.findOne({ slug: req.params.slug, ...PUBLIC }).populate(
     "author",
     AUTHOR_FIELDS
   );
@@ -90,16 +111,16 @@ export const getPostBySlug = async (req, res) => {
 
 export const getRelatedPosts = async (req, res) => {
   const { id } = req.params;
-  const current = await Post.findById(id);
+  const current = await Post.findOne({ _id: id, ...PUBLIC });
   if (!current) return res.status(404).json({ message: "Post not found" });
   const criteria = [];
   if (current.category) criteria.push({ category: current.category });
   if (current.tags?.length) criteria.push({ tags: { $in: current.tags } });
   let query = criteria.length
-    ? { $or: criteria, _id: { $ne: current._id } }
-    : { _id: { $ne: current._id } };
+    ? { ...PUBLIC, $or: criteria, _id: { $ne: current._id } }
+    : { ...PUBLIC, _id: { $ne: current._id } };
   const related = await Post.find(query)
-    .sort({ createdAt: -1 })
+    .sort({ publishedAt: -1 })
     .populate("author", AUTHOR_FIELDS)
     .limit(8);
   res.json(related);
@@ -123,10 +144,13 @@ export const updatePost = async (req, res) => {
     fields.forEach((f) => {
       if (req.valid[f] !== undefined) post[f] = req.valid[f];
     });
+    // Hidden posts can be edited, but only a moderator can show them again
+    if (req.valid.status && post.status !== "hidden") post.status = req.valid.status;
     const updated = await post.save();
     res.json(updated);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    if (error.name !== "ValidationError") throw error;
+    res.status(400).json({ message: errorMessage(error) });
   }
 };
 
@@ -140,6 +164,6 @@ export const deletePost = async (req, res) => {
     await post.deleteOne();
     res.json({ message: "Post deleted" });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: errorMessage(error) });
   }
 };

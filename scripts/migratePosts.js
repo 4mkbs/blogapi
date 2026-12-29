@@ -1,7 +1,7 @@
 // Repairs data written by the reverted April 2026 version. It stored content as
 // a list of blocks, and categories and tags as ids, which this version cannot
 // read. It also left a unique index on usernames, so only one person without a
-// username could register.
+// username could register. Posts from before drafts get a publication date.
 //
 //   pnpm migrate:posts            shows what would change
 //   pnpm migrate:posts --apply    saves a backup file, then makes the changes
@@ -11,7 +11,7 @@ import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import dotenv from "dotenv";
 import mongoose from "mongoose";
-import Post from "../models/postModel.js";
+import Post, { PUBLIC } from "../models/postModel.js";
 import User from "../models/userModel.js";
 
 const escapeHtml = (value) =>
@@ -69,6 +69,10 @@ export const migratePosts = async ({ apply = false, backup = () => {} } = {}) =>
     old.push(post);
     updates.push({ updateOne: { filter: { _id: post._id }, update: { $set: set } } });
   }
+  // Published posts from before drafts existed are sorted by the day they were written
+  const undated = { publishedAt: null, createdAt: { $type: "date" }, ...PUBLIC };
+  const dated = await db.collection("posts").countDocuments(undated);
+
   const indexes = [];
   for (const model of [Post, User]) {
     if (!(await db.listCollections({ name: model.collection.name }).hasNext())) continue;
@@ -81,11 +85,13 @@ export const migratePosts = async ({ apply = false, backup = () => {} } = {}) =>
       await backup(old);
       await db.collection("posts").bulkWrite(updates);
     }
+    await db.collection("posts").updateMany(undated, [{ $set: { publishedAt: "$createdAt" } }]);
     for (const { model } of indexes) await model.syncIndexes();
   }
   return {
     posts: old.map(({ title }) => title),
     missing,
+    dated,
     indexesToDrop: indexes.flatMap(({ model, toDrop }) => toDrop.map((i) => `${model.modelName}.${i}`)),
     drafts: await db.collection("posts").countDocuments({ status: "draft" }),
   };
@@ -101,12 +107,13 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     writeFileSync(file, mongoose.mongo.BSON.EJSON.stringify(posts, null, 2), { flag: "wx" });
     console.log(`Backup saved to ${file}`);
   };
-  const { posts, missing, indexesToDrop, drafts } = await migratePosts({ apply, backup });
+  const { posts, missing, dated, indexesToDrop, drafts } = await migratePosts({ apply, backup });
   console.log(`${apply ? "Repaired" : "Would repair"} ${posts.length} posts`);
   posts.forEach((title) => console.log(`  ${title}`));
+  console.log(`Publication date ${apply ? "added" : "to add"}: ${dated} posts`);
   console.log(`Old indexes ${apply ? "removed" : "to remove"}: ${indexesToDrop.join(", ") || "none"}`);
   if (missing.length) console.log(`Names not found, left out: ${missing.join(", ")}`);
-  if (drafts) console.log(`Note: ${drafts} old drafts are public, because this version has no drafts`);
+  if (drafts) console.log(`Note: ${drafts} drafts are visible to their authors only`);
   if (!apply) console.log("Nothing was changed. Add --apply to make these changes.");
   await mongoose.disconnect();
 }

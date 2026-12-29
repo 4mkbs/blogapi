@@ -2,6 +2,8 @@ import express from "express";
 import {
   createPost,
   getPosts,
+  getMyPosts,
+  getMyPost,
   getCategories,
   getPost,
   getPostBySlug,
@@ -13,6 +15,7 @@ import { protect } from "../middleware/authMiddleware.js";
 
 import {
   validateCreatePost,
+  validateMyPosts,
   validatePostId,
   validatePostQuery,
   validateUpdatePost,
@@ -25,6 +28,8 @@ router
   .get(validatePostQuery, getPosts)
   .post(protect, validateCreatePost, createPost);
 router.get("/categories", getCategories);
+router.get("/mine", protect, validateMyPosts, getMyPosts);
+router.get("/mine/:id", protect, validatePostId, getMyPost);
 router.get("/slug/:slug", getPostBySlug);
 router.get("/:id/related", validatePostId, getRelatedPosts);
 router

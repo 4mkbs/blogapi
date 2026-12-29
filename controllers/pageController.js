@@ -1,4 +1,4 @@
-import Post from "../models/postModel.js";
+import Post, { PUBLIC } from "../models/postModel.js";
 
 const clientUrl = () => (process.env.CLIENT_URL || "https://mkbsblog.vercel.app").replace(/\/$/, "");
 
@@ -10,7 +10,7 @@ const escape = (value) =>
 
 const postUrl = (slug) => `${clientUrl()}/post/${encodeURIComponent(slug)}`;
 
-const metaTags = ({ title, excerpt, coverImage, slug, createdAt }) =>
+const metaTags = ({ title, excerpt, coverImage, slug, publishedAt }) =>
   [
     ["name", "description", excerpt],
     ["property", "og:type", "article"],
@@ -19,7 +19,7 @@ const metaTags = ({ title, excerpt, coverImage, slug, createdAt }) =>
     ["property", "og:description", excerpt],
     ["property", "og:url", postUrl(slug)],
     ["property", "og:image", coverImage],
-    ["property", "article:published_time", createdAt?.toISOString()],
+    ["property", "article:published_time", publishedAt?.toISOString()],
     ["name", "twitter:card", coverImage ? "summary_large_image" : "summary"],
   ]
     .filter(([, , content]) => content)
@@ -35,7 +35,9 @@ const metaTags = ({ title, excerpt, coverImage, slug, createdAt }) =>
 export const getPostPage = async (req, res) => {
   const [page, post] = await Promise.all([
     fetch(`${clientUrl()}/index.html`, { signal: AbortSignal.timeout(5000) }),
-    Post.findOne({ slug: req.params.slug }).select("title excerpt coverImage slug createdAt"),
+    Post.findOne({ slug: req.params.slug, ...PUBLIC }).select(
+      "title excerpt coverImage slug publishedAt"
+    ),
   ]);
   if (!page.ok) throw new Error(`The client answered ${page.status}`);
   let html = await page.text();
@@ -52,7 +54,7 @@ export const getPostPage = async (req, res) => {
 };
 
 export const getSitemap = async (req, res) => {
-  const posts = await Post.find().sort({ createdAt: -1 }).limit(50000).select("slug updatedAt");
+  const posts = await Post.find(PUBLIC).sort({ publishedAt: -1 }).limit(50000).select("slug updatedAt");
   const urls = [
     `<url><loc>${escape(clientUrl())}/</loc></url>`,
     `<url><loc>${escape(clientUrl())}/about</loc></url>`,

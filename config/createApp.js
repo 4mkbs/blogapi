@@ -4,6 +4,7 @@ import cors from "cors";
 import userRoutes from "../routes/userRoutes.js";
 import postRoutes from "../routes/postRoutes.js";
 import messageRoutes from "../routes/messageRoutes.js";
+import mediaRoutes from "../routes/mediaRoutes.js";
 import { getPostPage, getSitemap } from "../controllers/pageController.js";
 
 export default function createApp() {
@@ -12,11 +13,13 @@ export default function createApp() {
   app.set("trust proxy", 1);
   // Posts are public. Without credentials, other sites cannot use the cookie.
   app.use(cors());
-  app.use(express.json());
+  // Large enough for the longest post in Bangla, which takes three bytes a letter
+  app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser());
   app.use("/api/users", userRoutes);
   app.use("/api/posts", postRoutes);
   app.use("/api/messages", messageRoutes);
+  app.use("/api/media", mediaRoutes);
   app.get("/pages/post/:slug", getPostPage);
   app.get("/sitemap.xml", getSitemap);
 
@@ -29,6 +32,7 @@ export default function createApp() {
   // Express knows an error handler by its four parameters
   app.use((error, req, res, next) => {
     // Set by Express for problems with the request, such as broken JSON
+    if (error.status === 413) return res.status(413).json({ message: "That is too large" });
     const status = error.status >= 400 && error.status < 500 ? error.status : 500;
     if (status === 500) console.error(error);
     res.status(status).json({ message: status === 500 ? "Something went wrong" : "Invalid request" });

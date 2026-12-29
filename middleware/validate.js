@@ -1,3 +1,4 @@
+import { Router } from "express";
 import { body, matchedData, param, query, validationResult } from "express-validator";
 
 // Runs the given rules, answers 400 with every failed field, and exposes only
@@ -37,7 +38,8 @@ const optionalUrl = (field, label) =>
     .optional({ values: "falsy" })
     .isString()
     .bail()
-    .isURL({ protocols: ["http", "https"], require_protocol: true })
+    // "localhost" has no top-level domain, and local uploads use it
+    .isURL({ protocols: ["http", "https"], require_protocol: true, require_tld: false })
     .withMessage(`${label} must be an http or https URL`);
 
 const email = () =>
@@ -49,9 +51,18 @@ const email = () =>
     .isEmail()
     .withMessage("A valid email is required");
 
+const paging = () => [
+  query("page").optional().isInt({ min: 1, max: 100000 }).withMessage("Invalid page").toInt(),
+  query("limit")
+    .optional()
+    .isInt({ min: 1, max: 50 })
+    .withMessage("Limit must be between 1 and 50")
+    .toInt(),
+];
+
 const postRules = (textRule) => [
   textRule(body("title"), "Title", 200),
-  textRule(body("content"), "Content", 50000),
+  textRule(body("content"), "Content", 100000),
   text(body("excerpt").optional({ values: "null" }), "Excerpt", 500),
   text(body("category").optional({ values: "null" }), "Category", 50),
   optionalUrl("coverImage", "Cover image"),
@@ -60,6 +71,7 @@ const postRules = (textRule) => [
     .isArray({ max: 10 })
     .withMessage("Tags must be a list of at most 10 items"),
   text(body("tags.*"), "Tag", 30).notEmpty().withMessage("Tags cannot be empty"),
+  body("status").optional().isIn(["draft", "published"]).withMessage("Invalid status"),
 ];
 
 export const validateRegister = validate([
@@ -88,13 +100,27 @@ export const validateProfile = validate([
   optionalUrl("avatar", "Avatar"),
 ]);
 
-export const validateCreatePost = validate(postRules(requiredText));
+const validateNewPost = validate(postRules(requiredText));
+const validateNewDraft = validate(
+  postRules((chain, label, max) => text(chain.optional(), label, max))
+);
+
+const newPost = Router().use(validateNewPost);
+const newDraft = Router().use(validateNewDraft);
+
+// Drafts can be incomplete
+export const validateCreatePost = (req, res, next) =>
+  (req.body?.status === "draft" ? newDraft : newPost)(req, res, next);
 
 export const validateUpdatePost = validate([
   param("id").isMongoId().withMessage("Invalid post id"),
-  ...postRules((chain, label, max) =>
-    text(chain.optional(), label, max).notEmpty().withMessage(`${label} is required`)
-  ),
+  // The model refuses a published post without a title or content
+  ...postRules((chain, label, max) => text(chain.optional(), label, max)),
+]);
+
+export const validateMyPosts = validate([
+  query("status").optional().isIn(["all", "draft", "published"]).withMessage("Invalid status"),
+  ...paging(),
 ]);
 
 export const validatePostId = validate([
@@ -106,12 +132,7 @@ export const validatePostQuery = validate([
   text(query("category").optional(), "Category", 50),
   text(query("tag").optional(), "Tag", 30),
   query("author").optional().isMongoId().withMessage("Invalid author id"),
-  query("page").optional().isInt({ min: 1, max: 100000 }).withMessage("Invalid page").toInt(),
-  query("limit")
-    .optional()
-    .isInt({ min: 1, max: 50 })
-    .withMessage("Limit must be between 1 and 50")
-    .toInt(),
+  ...paging(),
 ]);
 
 export const validateMessage = validate([
