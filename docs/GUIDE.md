@@ -57,7 +57,8 @@ To start again from nothing, stop the API, delete both folders and run `pnpm dev
 6. With an account you can like, save, comment, reply, report, and follow authors and
    tags. **আপনার ফিড** on the home page shows what you follow, and the bell shows
    answers and new followers.
-7. Menu > গাঢ় রং switches to dark colours. `/rss.xml` is the feed for RSS readers.
+7. The site starts light or dark like your device. The moon or sun button at the top
+   changes it, and your choice is remembered. `/rss.xml` is the feed for RSS readers.
 
 **As a writer**
 1. Menu > রেজিস্টার. The password needs at least 8 characters.
