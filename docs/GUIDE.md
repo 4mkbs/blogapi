@@ -199,7 +199,30 @@ The repaired posts also work with the previous version, but **it knows no drafts
 would show everyone's drafts and hidden posts to the public**. After people have started
 using drafts, fix the problem forward instead of going back.
 
-## 7. When something goes wrong
+## 7. Keep it safe
+
+What the code does by itself:
+
+| Danger | Protection |
+|---|---|
+| Script or a false page inside a post | Only a list of tags and attributes is kept (`client/src/utils/sanitize.js`), and `client/vercel.json` tells browsers to run only the site's own scripts |
+| Guessing passwords | 20 tries in 15 minutes per address, 50 an hour per account |
+| Spam | 50 new posts a day per account, 10 new accounts an hour per address, 5 emails an hour per inbox |
+| A flood of requests | 300 a minute per address. Each running copy of the API counts on its own |
+
+After a change to the script in `client/index.html`, `pnpm lint` tells which hash to put in `client/vercel.json`.
+
+What only the owner can do:
+
+1. **Vercel > project > Firewall**, for both projects: the code cannot stop a flood from
+   very many addresses. Vercel blocks large ones by itself. During an attack, turn on **Attack Mode**.
+2. **MongoDB Atlas > Database Access:** the user in `MONGO_URI` needs only
+   `readWrite` on the blog's database, not `atlasAdmin`.
+3. **`JWT_SECRET`:** at least 32 random bytes, from `openssl rand -hex 32`. Everyone signs in again after a change.
+4. **GitHub > Settings > Advanced Security**, for both repositories: Dependabot alerts, secret scanning and push protection.
+5. Two-step sign-in on GitHub, Vercel, MongoDB Atlas, Cloudinary, Brevo and the email account behind them.
+
+## 8. When something goes wrong
 
 | Problem | What to do |
 |---|---|
@@ -209,5 +232,5 @@ using drafts, fix the problem forward instead of going back.
 | `Port 5000 is in use` | Stop the other copy, or the program that uses the port |
 | "Failed to load posts" | The API is not running. Check terminal 1 |
 | "Origin not allowed" when signing in | `CLIENT_URL` on the API is not the address in the browser |
-| "Too many attempts" | More than 20 sign-ins in 15 minutes. Wait |
+| "Too many attempts" | More than 20 sign-ins in 15 minutes, or 50 wrong passwords for one account in an hour. Wait, or reset the password |
 | Search shows no suggestions | Suggestions use the 50 newest posts. Press Enter to search all |

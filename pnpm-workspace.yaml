@@ -1,2 +1,5 @@
 allowBuilds:
   bcrypt: true
+overrides:
+  # nodemon asks for an older one with a known problem
+  minimatch: ^11.0.8

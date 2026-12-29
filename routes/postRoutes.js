@@ -23,7 +23,7 @@ import {
 } from "../controllers/reactionController.js";
 import { addView, getStats } from "../controllers/statsController.js";
 import { optionalUser, protect, requireVerified } from "../middleware/authMiddleware.js";
-import { commentLimiter, viewLimiter } from "../middleware/rateLimit.js";
+import { commentLimiter, postLimiter, viewLimiter } from "../middleware/rateLimit.js";
 
 import {
   validateCreatePost,
@@ -42,7 +42,7 @@ const router = express.Router();
 router
   .route("/")
   .get(validatePostQuery, getPosts)
-  .post(protect, validateCreatePost, createPost);
+  .post(protect, validateCreatePost, postLimiter, createPost);
 // In use, for readers. The list authors choose from is /categories/list.
 router.get("/categories", getCategories);
 router.get("/categories/list", getCategoryNames);

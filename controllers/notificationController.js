@@ -1,4 +1,5 @@
 import Notification from "../models/notificationModel.js";
+import { PUBLIC } from "../models/postModel.js";
 import { AUTHOR_FIELDS } from "../models/userModel.js";
 import { pageOf } from "../services/pages.js";
 
@@ -10,7 +11,8 @@ export const getNotifications = async (req, res) => {
       find
         .sort({ createdAt: -1, _id: -1 })
         .populate("actor", AUTHOR_FIELDS)
-        .populate("post", "title slug")
+        // A post can go back to a draft, and then its title is private again
+        .populate({ path: "post", select: "title slug", match: PUBLIC })
         .populate("comment", "text"),
   });
   res.json({ notifications: items, pagination });

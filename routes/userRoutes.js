@@ -18,7 +18,13 @@ import {
 import { getAuthor } from "../controllers/followController.js";
 import { protect } from "../middleware/authMiddleware.js";
 
-import { authLimiter, emailLimiter } from "../middleware/rateLimit.js";
+import {
+  accountLimiter,
+  authLimiter,
+  emailLimiter,
+  inboxLimiter,
+  registerLimiter,
+} from "../middleware/rateLimit.js";
 import { rejectUntrustedOrigin, requireTrustedOrigin } from "../middleware/verifyOrigin.js";
 import {
   validateAccountDelete,
@@ -34,8 +40,8 @@ import {
 
 const router = express.Router();
 
-router.post("/register", authLimiter, rejectUntrustedOrigin, validateRegister, registerUser);
-router.post("/login", authLimiter, rejectUntrustedOrigin, validateLogin, loginUser);
+router.post("/register", authLimiter, rejectUntrustedOrigin, validateRegister, registerLimiter, registerUser);
+router.post("/login", authLimiter, rejectUntrustedOrigin, validateLogin, accountLimiter, loginUser);
 router.post("/refresh", requireTrustedOrigin, refresh);
 router.post("/logout", requireTrustedOrigin, logoutUser);
 router.get("/profile", protect, getProfile);
@@ -43,10 +49,10 @@ router.get("/:id/public", validateUserId, getAuthor);
 // Passwords can be guessed here too, so these share the sign-in limit
 router.put("/password", protect, authLimiter, validatePasswordChange, changePassword);
 router.delete("/me", protect, authLimiter, validateAccountDelete, deleteAccount);
-router.post("/password/forgot", validateEmail, emailLimiter, forgotPassword);
+router.post("/password/forgot", validateEmail, emailLimiter, inboxLimiter, forgotPassword);
 router.post("/password/reset", authLimiter, validateReset, resetPassword);
 router.post("/verify", authLimiter, validateToken, verifyEmail);
-router.post("/verify/resend", protect, emailLimiter, resendVerification);
+router.post("/verify/resend", protect, emailLimiter, inboxLimiter, resendVerification);
 router.put("/profile", protect, validateProfile, updateProfile);
 
 export default router;

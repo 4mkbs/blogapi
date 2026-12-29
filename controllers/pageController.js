@@ -47,6 +47,10 @@ export const getPostPage = async (req, res) => {
       .replace(/<title>.*?<\/title>/s, () => `<title>${escape(post.title)} - mkbs.media</title>`)
       .replace("</head>", () => `  ${metaTags(post)}\n  </head>`);
   }
+  // The client's own rules for what the page may load, instead of those for data
+  const policy = page.headers.get("content-security-policy");
+  if (policy) res.set("Content-Security-Policy", policy);
+  else res.removeHeader("Content-Security-Policy");
   // An old copy would point to script files that a new release removed
   res.set("Cache-Control", "no-cache");
   // The app shows its own "not found" screen

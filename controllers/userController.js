@@ -1,3 +1,5 @@
+import bcrypt from "bcrypt";
+import { accountLimiter } from "../middleware/rateLimit.js";
 import User from "../models/userModel.js";
 import { sendLink } from "../services/emailLinks.js";
 import { canSendMail } from "../services/mailer.js";
@@ -46,14 +48,19 @@ export const registerUser = async (req, res) => {
   }
 };
 
+// Compared when there is no account, so the answer takes as long as for a wrong password
+const NOBODY = bcrypt.hash("nobody", 10);
+
 export const loginUser = async (req, res) => {
   const { email, password } = req.valid;
   const user = await User.findOne({ email });
 
-  if (!user || !(await user.matchPassword(password))) {
+  const matches = await (user ? user.matchPassword(password) : bcrypt.compare(password, await NOBODY));
+  if (!user || !matches) {
     return res.status(401).json({ message: "Invalid email or password" });
   }
   if (user.bannedAt) return res.status(403).json({ message: "This account is suspended" });
+  await accountLimiter.resetKey(email);
   sendSession(res, 200, user, await startSession(user));
 };
 

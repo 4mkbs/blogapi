@@ -1,3 +1,4 @@
+import { accountLimiter } from "../middleware/rateLimit.js";
 import User from "../models/userModel.js";
 import { sendLink, useLink } from "../services/emailLinks.js";
 import { canSendMail } from "../services/mailer.js";
@@ -10,7 +11,8 @@ const BAD_LINK = "This link has expired or was already used. Please ask for a ne
 export const forgotPassword = async (req, res) => {
   if (!canSendMail()) return res.status(503).json({ message: NO_MAIL });
   const user = await User.findOne({ email: req.valid.email });
-  if (user) await sendLink(user, "reset");
+  // An error here would also tell that the account exists
+  if (user) await sendLink(user, "reset").catch((error) => console.error(error));
   // The same answer for everyone, so it does not tell who has an account
   res.json({ message: "If the address has an account, an email is on its way" });
 };
@@ -22,6 +24,7 @@ export const resetPassword = async (req, res) => {
   user.set({ password: req.valid.password, emailVerified: true });
   await user.save();
   await endSessions(user._id);
+  await accountLimiter.resetKey(user.email);
   res.json({ message: "Password changed. Please sign in" });
 };
 

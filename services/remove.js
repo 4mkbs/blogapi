@@ -8,14 +8,17 @@ import Session from "../models/sessionModel.js";
 import Token from "../models/tokenModel.js";
 import User from "../models/userModel.js";
 import View from "../models/viewModel.js";
+import { removeUnused, removeUploadsOf, uploadsIn } from "./uploads.js";
 
-/** Removes posts and everything that belongs to them. The posts go last, so it can be repeated. */
+/** Removes posts and everything that belongs to them. The posts go after the rest, so it can be repeated. */
 export const removePosts = async (ids) => {
   const post = { $in: ids };
   const comments = await Comment.distinct("_id", { post });
+  const uploads = await uploadsIn(await Post.find({ _id: post }).select("author coverImage content"));
   await Report.deleteMany({ target: { $in: [...ids, ...comments] } });
   await Promise.all([Comment, Reaction, Notification, View].map((model) => model.deleteMany({ post })));
   await Post.deleteMany({ _id: post });
+  await removeUnused(uploads);
 };
 
 /** Removes a comment. With replies it stays as an empty "deleted" comment. */
@@ -49,5 +52,6 @@ export const removeUser = async (user) => {
     Session.deleteMany({ user }),
     Token.deleteMany({ user }),
   ]);
+  await removeUploadsOf(user);
   await User.deleteOne({ _id: user });
 };

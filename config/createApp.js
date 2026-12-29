@@ -1,6 +1,8 @@
 import cookieParser from "cookie-parser";
 import express from "express";
 import cors from "cors";
+import { requestLimiter } from "../middleware/rateLimit.js";
+import { secureHeaders } from "../middleware/secureHeaders.js";
 import userRoutes from "../routes/userRoutes.js";
 import postRoutes from "../routes/postRoutes.js";
 import messageRoutes from "../routes/messageRoutes.js";
@@ -15,10 +17,13 @@ import { getPostPage, getRss, getSitemap } from "../controllers/pageController.j
 export default function createApp(app = express()) {
   // One proxy (Vercel) sits in front, so rate limits see the client address
   app.set("trust proxy", 1);
+  app.disable("x-powered-by");
+  app.use(secureHeaders, requestLimiter);
   // Posts are public. Without credentials, other sites cannot use the cookie.
   app.use(cors());
   // Large enough for the longest post in Bangla, which takes three bytes a letter
-  app.use(express.json({ limit: "1mb" }));
+  app.use("/api/posts", express.json({ limit: "1mb" }));
+  app.use(express.json({ limit: "100kb" }));
   app.use(cookieParser());
   app.use("/api/users", userRoutes);
   app.use("/api/posts", postRoutes);

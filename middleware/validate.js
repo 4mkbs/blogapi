@@ -28,7 +28,11 @@ const text = (chain, label, max) =>
     .bail()
     .trim()
     .isLength({ max })
-    .withMessage(`${label} cannot exceed ${max} characters`);
+    .withMessage(`${label} cannot exceed ${max} characters`)
+    .bail()
+    // MongoDB cannot search for it
+    .custom((value) => !value.includes("\0"))
+    .withMessage(`${label} has a character that is not allowed`);
 
 const requiredText = (chain, label, max) =>
   text(chain.exists({ values: "null" }).withMessage(`${label} is required`).bail(), label, max)
@@ -52,7 +56,9 @@ const email = () =>
     .bail()
     .trim()
     .isEmail()
-    .withMessage("A valid email is required");
+    .withMessage("A valid email is required")
+    // So that one address cannot have two accounts
+    .toLowerCase();
 
 const newPassword = () =>
   body("password")
@@ -74,6 +80,9 @@ const paging = () => [
     .toInt(),
 ];
 
+const MAX_TAGS = 10;
+
+// Use after fewTags
 const postRules = (textRule) => [
   textRule(body("title"), "Title", 200),
   textRule(body("content"), "Content", 100000),
@@ -81,10 +90,6 @@ const postRules = (textRule) => [
   text(body("category").optional({ values: "null" }), "Category", 50),
   text(body("series").optional({ values: "null" }), "Series", 100),
   optionalUrl("coverImage", "Cover image"),
-  body("tags")
-    .optional({ values: "null" })
-    .isArray({ max: 10 })
-    .withMessage("Tags must be a list of at most 10 items"),
   text(body("tags.*"), "Tag", 30).notEmpty().withMessage("Tags cannot be empty"),
   body("status").optional().isIn(["draft", "published"]).withMessage("Invalid status"),
 ];
@@ -133,15 +138,28 @@ export const validateUserId = validate([
   param("id").isMongoId().withMessage("Invalid user id"),
 ]);
 
-// Drafts can be incomplete
-export const validateCreatePost = (req, res, next) =>
-  (req.body?.status === "draft" ? newDraft : newPost)(req, res, next);
+// Checked first: the rules look at every tag, and a request can hold 100,000 of them
+const fewTags = (req, res, next) => {
+  const tags = req.body?.tags ?? [];
+  if (Array.isArray(tags) && tags.length <= MAX_TAGS) return next();
+  const message = `Tags must be a list of at most ${MAX_TAGS} items`;
+  res.status(400).json({ message, errors: [{ field: "tags", message }] });
+};
 
-export const validateUpdatePost = validate([
-  param("id").isMongoId().withMessage("Invalid post id"),
-  // The model refuses a published post without a title or content
-  ...postRules((chain, label, max) => text(chain.optional(), label, max)),
-]);
+// Drafts can be incomplete
+export const validateCreatePost = [
+  fewTags,
+  (req, res, next) => (req.body?.status === "draft" ? newDraft : newPost)(req, res, next),
+];
+
+export const validateUpdatePost = [
+  fewTags,
+  validate([
+    param("id").isMongoId().withMessage("Invalid post id"),
+    // The model refuses a published post without a title or content
+    ...postRules((chain, label, max) => text(chain.optional(), label, max)),
+  ]),
+];
 
 export const validateMyPosts = validate([
   query("status").optional().isIn(["all", "draft", "published"]).withMessage("Invalid status"),

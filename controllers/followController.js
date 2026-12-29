@@ -3,6 +3,8 @@ import Notification from "../models/notificationModel.js";
 import Post, { PUBLIC } from "../models/postModel.js";
 import User from "../models/userModel.js";
 
+const MAX_FOLLOWS = 1000;
+
 export const getFollows = async (req, res) => {
   const follows = await Follow.find({ follower: req.user._id }).sort({ createdAt: -1 });
   const targets = (type) => follows.filter((f) => f.type === type).map((f) => f.target);
@@ -15,6 +17,9 @@ export const follow = async (req, res) => {
   if (type === "author") {
     if (target === req.user.id) return res.status(400).json({ message: "You cannot follow yourself" });
     if (!(await User.exists({ _id: target }))) return res.status(404).json({ message: "User not found" });
+  }
+  if ((await Follow.countDocuments({ follower: req.user._id })) >= MAX_FOLLOWS) {
+    return res.status(400).json({ message: "You follow too many authors and tags" });
   }
   const isNew = await Follow.create(mine).then(
     () => true,

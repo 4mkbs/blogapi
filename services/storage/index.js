@@ -1,9 +1,11 @@
-import { saveLocally } from "./local.js";
-import { saveToCloudinary } from "./cloudinary.js";
+import { removeLocally, saveLocally } from "./local.js";
+import { removeFromCloudinary, saveToCloudinary } from "./cloudinary.js";
 
-/** The function that saves a picture and returns its address, or null if none is set up. */
+/** `save` returns the address of a picture, `remove` takes that address. Null if no place is set up. */
 export const pictureStore = () => {
-  if (process.env.CLOUDINARY_URL) return saveToCloudinary;
-  if (process.env.UPLOAD_DIR) return saveLocally;
+  if (process.env.CLOUDINARY_URL) {
+    return { save: saveToCloudinary, remove: removeFromCloudinary };
+  }
+  if (process.env.UPLOAD_DIR) return { save: saveLocally, remove: removeLocally };
   return null;
 };

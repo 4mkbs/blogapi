@@ -1,6 +1,6 @@
 import express from "express";
 import { uploadPicture } from "../controllers/mediaController.js";
-import { protect } from "../middleware/authMiddleware.js";
+import { protect, requireVerified } from "../middleware/authMiddleware.js";
 import { uploadLimiter } from "../middleware/rateLimit.js";
 
 const router = express.Router();
@@ -9,6 +9,7 @@ const router = express.Router();
 router.post(
   "/",
   protect,
+  requireVerified,
   uploadLimiter,
   express.raw({ type: "image/*", limit: "4mb" }),
   uploadPicture

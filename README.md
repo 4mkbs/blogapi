@@ -89,7 +89,7 @@ API runs on http://localhost:5000
 | GET /api/posts/:id/reactions, PUT or DELETE .../:type | anyone, user | `like` or `bookmark` |
 | GET /api/follows, PUT or DELETE /api/follows/:type/:target | user | `author` or `tag` |
 | GET /api/notifications, /unread, POST /read | user | |
-| POST /api/media | user | Raw JPG, PNG or WebP, at most 4 MB |
+| POST /api/media | user with a confirmed email | Raw JPG, PNG or WebP, at most 4 MB |
 | POST /api/reports | user | Report a post or comment |
 | /api/admin/reports, /posts, /comments, /categories | editor | Moderation |
 | /api/admin/users | admin | Roles and suspension |

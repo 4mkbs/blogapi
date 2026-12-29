@@ -56,8 +56,10 @@ const sendPage = async (req, res, filter, build = newestFirst) => {
   res.json({ posts: items, pagination });
 };
 
-// With ?page the response is { posts, pagination }. Without it, every match is
-// returned as a plain array, which older clients expect.
+const WITHOUT_PAGE = 50;
+
+// With ?page the response is { posts, pagination }. Without it, the newest matches
+// are returned as a plain array, which older clients expect.
 export const getPosts = async (req, res) => {
   try {
     const { category, tag, author, search, page } = req.valid;
@@ -67,7 +69,7 @@ export const getPosts = async (req, res) => {
     if (author) filter.author = author;
     if (search) filter = await buildSearchFilter(filter, search);
 
-    if (!page) return res.json(await newestFirst(Post.find(filter)));
+    if (!page) return res.json(await newestFirst(Post.find(filter)).limit(WITHOUT_PAGE));
     await sendPage(req, res, filter);
   } catch (error) {
     res.status(500).json({ message: errorMessage(error) });

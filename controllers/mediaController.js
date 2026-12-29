@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import Upload from "../models/uploadModel.js";
 import { pictureStore } from "../services/storage/index.js";
 
 const startsWith = (buffer, text, at = 0) =>
@@ -17,7 +18,9 @@ export const uploadPicture = async (req, res) => {
   if (!extension) {
     return res.status(400).json({ message: "Only JPG, PNG and WebP pictures are allowed" });
   }
-  const save = pictureStore();
-  if (!save) return res.status(503).json({ message: "Picture upload is not set up on this site" });
-  res.status(201).json({ url: await save(req.body, `${randomUUID()}.${extension}`) });
+  const store = pictureStore();
+  if (!store) return res.status(503).json({ message: "Picture upload is not set up on this site" });
+  const url = await store.save(req.body, `${randomUUID()}.${extension}`);
+  await Upload.create({ user: req.user._id, url });
+  res.status(201).json({ url });
 };
