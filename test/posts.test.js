@@ -55,6 +55,14 @@ test("Bangla titles get readable, unique slugs", async () => {
   assert.equal(found.body._id, first.body._id);
 });
 
+test("posts with the same title can be published at the same moment", async () => {
+  const { token } = await createUser();
+  const body = { title: "Same", content: "x" };
+  const results = await Promise.all(Array.from({ length: 6 }, () => call("POST", "/posts", { token, body })));
+  assert.deepEqual(new Set(results.map((r) => r.status)), new Set([201]));
+  assert.equal(new Set(results.map((r) => r.body.slug)).size, 6);
+});
+
 test("only the author can change or delete a post", async () => {
   const owner = await createUser("owner");
   const other = await createUser("other");

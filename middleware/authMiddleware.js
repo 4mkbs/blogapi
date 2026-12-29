@@ -1,3 +1,4 @@
+import { ROLES } from "../models/userModel.js";
 import { userFromAccessToken } from "../services/sessions.js";
 
 const bearerToken = (req) => {
@@ -25,6 +26,14 @@ export const protect = async (req, res, next) => {
   next();
 };
 
+/** Use after protect. Lets in this role and the ones above it. */
+export const requireRole = (role) => (req, res, next) =>
+  ROLES.indexOf(req.user.role) >= ROLES.indexOf(role)
+    ? next()
+    : res.status(403).json({ message: `Only an ${role} can do this` });
+
 /** Use after protect. */
-export const adminOnly = (req, res, next) =>
-  req.user.isAdmin ? next() : res.status(403).json({ message: "Only an admin can do this" });
+export const requireVerified = (req, res, next) =>
+  req.user.emailVerified
+    ? next()
+    : res.status(403).json({ message: "Verify your email address first" });

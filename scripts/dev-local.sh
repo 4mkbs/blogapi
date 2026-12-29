@@ -10,6 +10,8 @@ command -v mongod >/dev/null || { echo "Install MongoDB first: https://www.mongo
 export PORT=5000 NODE_ENV=development CLIENT_URL="${CLIENT_URL:-http://localhost:5173}"
 export MONGO_URI="mongodb://127.0.0.1:27018/blog_local"
 export UPLOAD_DIR="$PWD/.local-uploads"
+# Emails are printed here instead of sent
+export MAIL_CONSOLE=1
 export JWT_SECRET="only-for-local-use"
 
 in_use() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }

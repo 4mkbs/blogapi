@@ -1,5 +1,7 @@
 import { Router } from "express";
 import { REACTIONS } from "../models/reactionModel.js";
+import { REASONS } from "../models/reportModel.js";
+import { ROLES } from "../models/userModel.js";
 import { body, matchedData, param, query, validationResult } from "express-validator";
 
 // Runs the given rules, answers 400 with every failed field, and exposes only
@@ -52,6 +54,17 @@ const email = () =>
     .isEmail()
     .withMessage("A valid email is required");
 
+const newPassword = () =>
+  body("password")
+    .isString()
+    .withMessage("Password is required")
+    .bail()
+    .isLength({ min: 8 })
+    .withMessage("Password must be at least 8 characters")
+    // bcrypt ignores everything after 72 bytes
+    .isByteLength({ max: 72 })
+    .withMessage("Password is too long");
+
 const paging = () => [
   query("page").optional().isInt({ min: 1, max: 100000 }).withMessage("Invalid page").toInt(),
   query("limit")
@@ -78,15 +91,21 @@ const postRules = (textRule) => [
 export const validateRegister = validate([
   requiredText(body("name"), "Name", 100),
   email(),
-  body("password")
-    .isString()
-    .withMessage("Password is required")
-    .bail()
-    .isLength({ min: 8 })
-    .withMessage("Password must be at least 8 characters")
-    // bcrypt ignores everything after 72 bytes
-    .isByteLength({ max: 72 })
-    .withMessage("Password is too long"),
+  newPassword(),
+]);
+
+const token = () =>
+  body("token").isString().bail().isLength({ min: 64, max: 64 }).withMessage("This link is not complete");
+
+export const validateEmail = validate([email()]);
+export const validateToken = validate([token()]);
+export const validateReset = validate([token(), newPassword()]);
+export const validatePasswordChange = validate([
+  body("currentPassword").isString().withMessage("Your current password is required"),
+  newPassword(),
+]);
+export const validateAccountDelete = validate([
+  body("password").isString().withMessage("Your password is required"),
 ]);
 
 export const validateLogin = validate([
@@ -189,3 +208,34 @@ export const validateFollow = validate([
     .isMongoId()
     .withMessage("Invalid author id"),
 ]);
+
+const id = () => param("id").isMongoId().withMessage("Invalid id");
+const search = () => text(query("search").optional(), "Search", 100);
+const categoryName = () => requiredText(body("name"), "Name", 50);
+
+export const validateId = validate([id()]);
+
+export const validateReport = validate([
+  body("type").isIn(["Post", "Comment"]).withMessage("Invalid type"),
+  body("target").isString().bail().isMongoId().withMessage("Invalid id"),
+  body("reason").isIn(REASONS).withMessage("Choose a reason"),
+  text(body("note").optional({ values: "null" }), "Note", 500),
+]);
+
+export const validateAdminPosts = validate([
+  search(),
+  query("status").optional().isIn(["all", "hidden"]).withMessage("Invalid status"),
+  ...paging(),
+]);
+export const validatePostHidden = validate([
+  id(),
+  body("hidden").isBoolean({ strict: true }).withMessage("Hidden must be true or false"),
+]);
+export const validateAdminUsers = validate([search(), ...paging()]);
+export const validateUserUpdate = validate([
+  id(),
+  body("role").optional().isIn(ROLES).withMessage("Invalid role"),
+  body("banned").optional().isBoolean({ strict: true }).withMessage("Banned must be true or false"),
+]);
+export const validateCategory = validate([categoryName()]);
+export const validateCategoryUpdate = validate([id(), categoryName()]);

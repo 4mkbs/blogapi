@@ -5,7 +5,7 @@ import {
   getMessages,
   markMessage,
 } from "../controllers/messageController.js";
-import { adminOnly, protect } from "../middleware/authMiddleware.js";
+import { protect, requireRole } from "../middleware/authMiddleware.js";
 import { messageLimiter } from "../middleware/rateLimit.js";
 import {
   validateMessage,
@@ -20,10 +20,10 @@ router
   .route("/")
   // Validation first, so a typing mistake does not use up the limit
   .post(validateMessage, messageLimiter, createMessage)
-  .get(protect, adminOnly, validatePaging, getMessages);
+  .get(protect, requireRole("admin"), validatePaging, getMessages);
 router
   .route("/:id")
-  .patch(protect, adminOnly, validateMessageUpdate, markMessage)
-  .delete(protect, adminOnly, validateMessageId, deleteMessage);
+  .patch(protect, requireRole("admin"), validateMessageUpdate, markMessage)
+  .delete(protect, requireRole("admin"), validateMessageId, deleteMessage);
 
 export default router;

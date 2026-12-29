@@ -4,6 +4,9 @@ import bcrypt from "bcrypt";
 /** What visitors may see of a post's author. */
 export const AUTHOR_FIELDS = "name avatar";
 
+/** Each role can do everything the ones before it can. */
+export const ROLES = ["user", "editor", "admin"];
+
 const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true },
@@ -11,8 +14,11 @@ const userSchema = new mongoose.Schema(
     password: { type: String, required: true },
     avatar: { type: String, default: null },
     bio: { type: String, default: null },
-    // Set with `pnpm make:admin`, never through the API
-    isAdmin: { type: Boolean, default: false },
+    // The first admin is made with `pnpm make:admin`. Later ones in the admin panel.
+    role: { type: String, enum: ROLES, default: "user" },
+    // People from before verification existed count as verified
+    emailVerified: { type: Boolean, default: true },
+    bannedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

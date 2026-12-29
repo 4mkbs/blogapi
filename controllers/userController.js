@@ -1,4 +1,6 @@
 import User from "../models/userModel.js";
+import { sendLink } from "../services/emailLinks.js";
+import { canSendMail } from "../services/mailer.js";
 import { endSession, rotateSession, startSession } from "../services/sessions.js";
 
 const COOKIE = "refreshToken";
@@ -10,15 +12,15 @@ const cookieOptions = () => ({
   path: "/api/users",
 });
 
+/** What people may see of their own account. */
+const account = ({ _id, name, email, avatar, bio, role, emailVerified }) => ({
+  _id, name, email, avatar, bio, role, emailVerified,
+});
+
 const sendSession = (res, status, user, tokens) => {
   res.cookie(COOKIE, tokens.refreshToken, { ...cookieOptions(), expires: tokens.expiresAt });
   res.status(status).json({
-    _id: user._id,
-    name: user.name,
-    email: user.email,
-    avatar: user.avatar,
-    bio: user.bio,
-    isAdmin: user.isAdmin,
+    ...account(user),
     token: tokens.accessToken,
   });
 };
@@ -32,7 +34,12 @@ export const registerUser = async (req, res) => {
       return res.status(400).json({ message: "User already exists" });
     }
 
-    const user = await User.create({ name, email, password });
+    // A site that cannot send email must not ask for a verified address
+    const user = await User.create({ name, email, password, emailVerified: !canSendMail() });
+    if (!user.emailVerified) {
+      // The account works without it, and the person can ask for the email again
+      await sendLink(user, "verify").catch((error) => console.error(error));
+    }
     sendSession(res, 201, user, await startSession(user));
   } catch (error) {
     res.status(500).json({ message: "Something went wrong" });
@@ -46,6 +53,7 @@ export const loginUser = async (req, res) => {
   if (!user || !(await user.matchPassword(password))) {
     return res.status(401).json({ message: "Invalid email or password" });
   }
+  if (user.bannedAt) return res.status(403).json({ message: "This account is suspended" });
   sendSession(res, 200, user, await startSession(user));
 };
 
@@ -64,27 +72,10 @@ export const logoutUser = async (req, res) => {
   res.json({ message: "Signed out" });
 };
 
-export const getProfile = async (req, res) => {
-  try {
-    const user = await User.findById(req.user._id).select("-password");
-    if (!user) return res.status(404).json({ message: "User not found" });
-    res.json(user);
-  } catch (error) {
-    res.status(500).json({ message: "Something went wrong" });
-  }
-};
+export const getProfile = (req, res) => res.json(account(req.user));
 
 export const updateProfile = async (req, res) => {
-  try {
-    const { name, avatar, bio } = req.valid;
-    const user = await User.findByIdAndUpdate(
-      req.user._id,
-      { name, avatar, bio },
-      { new: true, runValidators: true }
-    ).select("-password");
-    if (!user) return res.status(404).json({ message: "User not found" });
-    res.json(user);
-  } catch (error) {
-    res.status(500).json({ message: "Something went wrong" });
-  }
+  const { name, avatar, bio } = req.valid;
+  const user = await User.findByIdAndUpdate(req.user._id, { name, avatar, bio }, { new: true });
+  res.json(account(user));
 };

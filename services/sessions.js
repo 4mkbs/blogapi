@@ -40,6 +40,13 @@ const read = (token, audience) => {
   }
 };
 
+/** Signs a person out everywhere, except in the session `keep`. */
+export const endSessions = (userId, keep) =>
+  Session.updateMany(
+    { user: userId, revokedAt: null, ...(keep && { _id: { $ne: keep } }) },
+    { revokedAt: new Date() }
+  );
+
 const revoke = (sessionId) =>
   Session.updateOne({ _id: sessionId, revokedAt: null }, { revokedAt: new Date() });
 
@@ -73,7 +80,7 @@ export const rotateSession = async (refreshToken) => {
   }
 
   const user = await User.findById(claims.id).select("-password");
-  return user && { user, tokens };
+  return user && !user.bannedAt ? { user, tokens } : null;
 };
 
 export const endSession = async (refreshToken) => {
@@ -89,5 +96,7 @@ export const userFromAccessToken = async (accessToken) => {
     Session.exists({ _id: claims.sessionId, revokedAt: null }),
     User.findById(claims.id).select("-password"),
   ]);
-  return session && user;
+  if (!session || !user || user.bannedAt) return null;
+  user.$locals.sessionId = claims.sessionId;
+  return user;
 };

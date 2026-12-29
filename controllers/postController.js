@@ -1,18 +1,32 @@
+import { randomBytes } from "node:crypto";
 import Follow from "../models/followModel.js";
 import Post, { PUBLIC } from "../models/postModel.js";
 import { AUTHOR_FIELDS } from "../models/userModel.js";
 import { pageOf } from "../services/pages.js";
 import { removePosts } from "../services/remove.js";
+import { matching } from "../services/text.js";
+import { isAllowedCategory } from "../services/categories.js";
 
-
-const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const errorMessage = (error) =>
   Object.values(error.errors ?? {})[0]?.message ?? "Something went wrong";
 
+/** Two posts with the same title can be saved at the same moment and want the same slug. */
+const savePost = (post) =>
+  post.save().catch((error) => {
+    if (error.code !== 11000) throw error;
+    post.slug += `-${randomBytes(3).toString("hex")}`;
+    return post.save();
+  });
+
+const UNVERIFIED = { message: "Verify your email address before publishing" };
+const BAD_CATEGORY = { message: "Choose a category from the list" };
+
 export const createPost = async (req, res) => {
+  if (req.valid.status !== "draft" && !req.user.emailVerified) return res.status(403).json(UNVERIFIED);
+  if (!(await isAllowedCategory(req.valid.category))) return res.status(400).json(BAD_CATEGORY);
   try {
-    const post = await Post.create({ ...req.valid, author: req.user._id });
+    const post = await savePost(new Post({ ...req.valid, author: req.user._id }));
     res.status(201).json(post);
   } catch (error) {
     if (error.name !== "ValidationError") throw error;
@@ -28,7 +42,7 @@ const buildSearchFilter = async (filter, search) => {
   } catch {
     // The text index is missing or still building
   }
-  const pattern = { $regex: escapeRegex(search), $options: "i" };
+  const pattern = matching(search);
   const fields = ["title", "excerpt", "content", "category", "tags"];
   return { ...filter, $or: fields.map((field) => ({ [field]: pattern })) };
 };
@@ -141,6 +155,13 @@ export const updatePost = async (req, res) => {
     if (post.author.toString() !== req.user._id.toString())
       return res.status(403).json({ message: "Not authorized" });
 
+    if (req.valid.status === "published" && !req.user.emailVerified) {
+      return res.status(403).json(UNVERIFIED);
+    }
+    if (!(await isAllowedCategory(req.valid.category, post.category))) {
+      return res.status(400).json(BAD_CATEGORY);
+    }
+
     const fields = [
       "title",
       "content",
@@ -154,7 +175,7 @@ export const updatePost = async (req, res) => {
     });
     // Hidden posts can be edited, but only a moderator can show them again
     if (req.valid.status && post.status !== "hidden") post.status = req.valid.status;
-    const updated = await post.save();
+    const updated = await savePost(post);
     res.json(updated);
   } catch (error) {
     if (error.name !== "ValidationError") throw error;

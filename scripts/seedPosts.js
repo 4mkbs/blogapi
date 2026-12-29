@@ -4,6 +4,7 @@
 import { randomUUID } from "node:crypto";
 import dotenv from "dotenv";
 import mongoose from "mongoose";
+import Category from "../models/categoryModel.js";
 import Post from "../models/postModel.js";
 import User from "../models/userModel.js";
 import { demoPosts } from "./demoPosts.js";
@@ -21,6 +22,11 @@ for (const { _id, author, ...post } of demoPosts) {
     (await User.create({ name: author.name, email: author.email, password: randomUUID() }));
   await Post.create({ ...post, author: user._id });
   added += 1;
+}
+
+// Only for a new site: a list that an admin has made is left alone
+if (!(await Category.exists({}))) {
+  await Category.insertMany([...new Set(demoPosts.map((p) => p.category))].map((name) => ({ name })));
 }
 
 console.log(`Added ${added} of ${demoPosts.length} demo posts`);

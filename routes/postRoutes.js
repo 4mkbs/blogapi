@@ -1,4 +1,5 @@
 import express from "express";
+import { getCategoryNames } from "../controllers/adminController.js";
 import {
   createPost,
   getPosts,
@@ -19,7 +20,7 @@ import {
   getReactions,
   removeReaction,
 } from "../controllers/reactionController.js";
-import { optionalUser, protect } from "../middleware/authMiddleware.js";
+import { optionalUser, protect, requireVerified } from "../middleware/authMiddleware.js";
 import { commentLimiter } from "../middleware/rateLimit.js";
 
 import {
@@ -40,7 +41,9 @@ router
   .route("/")
   .get(validatePostQuery, getPosts)
   .post(protect, validateCreatePost, createPost);
+// In use, for readers. The list authors choose from is /categories/list.
 router.get("/categories", getCategories);
+router.get("/categories/list", getCategoryNames);
 router.get("/mine", protect, validateMyPosts, getMyPosts);
 router.get("/mine/:id", protect, validatePostId, getMyPost);
 router.get("/feed", protect, validatePaging, getFeed);
@@ -50,7 +53,7 @@ router.get("/:id/related", validatePostId, getRelatedPosts);
 router
   .route("/:id/comments")
   .get(validateComments, getComments)
-  .post(protect, validateNewComment, commentLimiter, createComment);
+  .post(protect, requireVerified, validateNewComment, commentLimiter, createComment);
 router.get("/:id/reactions", optionalUser, validatePostId, getReactions);
 router
   .route("/:id/reactions/:type")

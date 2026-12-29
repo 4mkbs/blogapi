@@ -27,10 +27,10 @@ test("anyone can send a message, but only an admin can read it", async () => {
   }
 
   // Nobody can make themselves an admin
-  await call("PUT", "/users/profile", { token, body: { name: "Me", isAdmin: true } });
-  assert.equal((await User.findById(user._id)).isAdmin, false);
+  await call("PUT", "/users/profile", { token, body: { name: "Me", role: "admin", emailVerified: true } });
+  assert.equal((await User.findById(user._id)).role, "user");
 
-  await user.updateOne({ isAdmin: true });
+  await user.updateOne({ role: "admin" });
   const inbox = (await call("GET", "/messages", { token })).body;
   assert.equal(inbox.unread, 1);
   assert.equal(inbox.messages[0].message, letter.message);
