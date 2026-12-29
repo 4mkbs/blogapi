@@ -32,7 +32,7 @@ export const setPostHidden = async (req, res) => {
   const post = await Post.findOneAndUpdate(
     { _id: id, status: { $ne: "draft" } },
     { status: hidden ? "hidden" : "published" },
-    { new: true, timestamps: false }
+    { returnDocument: "after", timestamps: false }
   ).select("title slug status");
   if (!post) return res.status(404).json({ message: "Post not found" });
   res.json(post);

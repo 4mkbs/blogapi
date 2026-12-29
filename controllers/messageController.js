@@ -25,7 +25,7 @@ export const markMessage = async (req, res) => {
   const message = await Message.findByIdAndUpdate(
     id,
     { readAt: read ? new Date() : null },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!message) return res.status(404).json({ message: "Message not found" });
   res.json(message);

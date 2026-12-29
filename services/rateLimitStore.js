@@ -32,7 +32,7 @@ export class MongoRateLimitStore {
             },
           },
         ],
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: "after", updatePipeline: true }
       );
     // Two first requests can both try to insert. The second try finds the document.
     const { hits, resetAt } = await count().catch((error) => {
