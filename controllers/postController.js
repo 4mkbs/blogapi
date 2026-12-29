@@ -1,7 +1,9 @@
+import Follow from "../models/followModel.js";
 import Post, { PUBLIC } from "../models/postModel.js";
+import { AUTHOR_FIELDS } from "../models/userModel.js";
+import { pageOf } from "../services/pages.js";
+import { removePosts } from "../services/remove.js";
 
-const AUTHOR_FIELDS = "name avatar";
-const DEFAULT_PAGE_SIZE = 12;
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -31,34 +33,29 @@ const buildSearchFilter = async (filter, search) => {
   return { ...filter, $or: fields.map((field) => ({ [field]: pattern })) };
 };
 
-const toPage = async (find, filter, page, limit) => {
-  const [posts, total] = await Promise.all([
-    find.skip((page - 1) * limit).limit(limit),
-    Post.countDocuments(filter),
-  ]);
-  const totalPages = Math.ceil(total / limit);
-  return { posts, pagination: { page, limit, total, totalPages, hasNext: page < totalPages } };
+// _id breaks ties, so posts never repeat or go missing between pages
+const newestFirst = (find) =>
+  find.sort({ publishedAt: -1, _id: -1 }).populate("author", AUTHOR_FIELDS);
+
+const sendPage = async (req, res, filter, build = newestFirst) => {
+  const { page, limit } = req.valid;
+  const { items, pagination } = await pageOf(Post, filter, { page, limit, build });
+  res.json({ posts: items, pagination });
 };
 
 // With ?page the response is { posts, pagination }. Without it, every match is
 // returned as a plain array, which older clients expect.
 export const getPosts = async (req, res) => {
   try {
-    const { category, tag, author, search, page, limit = DEFAULT_PAGE_SIZE } = req.valid;
+    const { category, tag, author, search, page } = req.valid;
     let filter = { ...PUBLIC };
     if (category) filter.category = category;
     if (tag) filter.tags = tag;
     if (author) filter.author = author;
     if (search) filter = await buildSearchFilter(filter, search);
 
-    // _id breaks ties, so posts never repeat or go missing between pages
-    const find = Post.find(filter)
-      .sort({ publishedAt: -1, _id: -1 })
-      .populate("author", AUTHOR_FIELDS);
-
-    if (!page) return res.json(await find);
-
-    res.json(await toPage(find, filter, page, limit));
+    if (!page) return res.json(await newestFirst(Post.find(filter)));
+    await sendPage(req, res, filter);
   } catch (error) {
     res.status(500).json({ message: errorMessage(error) });
   }
@@ -66,12 +63,23 @@ export const getPosts = async (req, res) => {
 
 /** The signed-in person's own posts, with drafts, last changed first. */
 export const getMyPosts = async (req, res) => {
-  const { status, page = 1, limit = DEFAULT_PAGE_SIZE } = req.valid;
+  const { status } = req.valid;
   const filter = { author: req.user._id, ...PUBLIC };
   if (status === "all") delete filter.status;
   else if (status === "draft") filter.status = "draft";
-  const find = Post.find(filter).select("-content").sort({ updatedAt: -1, _id: -1 });
-  res.json(await toPage(find, filter, page, limit));
+  await sendPage(req, res, filter, (find) =>
+    find.select("-content").sort({ updatedAt: -1, _id: -1 })
+  );
+};
+
+/** Posts by the authors and with the tags that the signed-in person follows. */
+export const getFeed = async (req, res) => {
+  const follows = await Follow.find({ follower: req.user._id });
+  const targets = (type) => follows.filter((f) => f.type === type).map((f) => f.target);
+  await sendPage(req, res, {
+    ...PUBLIC,
+    $or: [{ author: { $in: targets("author") } }, { tags: { $in: targets("tag") } }],
+  });
 };
 
 export const getMyPost = async (req, res) => {
@@ -161,7 +169,7 @@ export const deletePost = async (req, res) => {
     if (post.author.toString() !== req.user._id.toString())
       return res.status(403).json({ message: "Not authorized" });
 
-    await post.deleteOne();
+    await removePosts([post._id]);
     res.json({ message: "Post deleted" });
   } catch (error) {
     res.status(500).json({ message: errorMessage(error) });

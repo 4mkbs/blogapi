@@ -4,6 +4,9 @@ import cors from "cors";
 import userRoutes from "../routes/userRoutes.js";
 import postRoutes from "../routes/postRoutes.js";
 import messageRoutes from "../routes/messageRoutes.js";
+import commentRoutes from "../routes/commentRoutes.js";
+import followRoutes from "../routes/followRoutes.js";
+import notificationRoutes from "../routes/notificationRoutes.js";
 import mediaRoutes from "../routes/mediaRoutes.js";
 import { getPostPage, getSitemap } from "../controllers/pageController.js";
 
@@ -19,6 +22,9 @@ export default function createApp() {
   app.use("/api/users", userRoutes);
   app.use("/api/posts", postRoutes);
   app.use("/api/messages", messageRoutes);
+  app.use("/api/comments", commentRoutes);
+  app.use("/api/follows", followRoutes);
+  app.use("/api/notifications", notificationRoutes);
   app.use("/api/media", mediaRoutes);
   app.get("/pages/post/:slug", getPostPage);
   app.get("/sitemap.xml", getSitemap);

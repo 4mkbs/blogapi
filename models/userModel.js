@@ -1,6 +1,9 @@
 import mongoose from "mongoose";
 import bcrypt from "bcrypt";
 
+/** What visitors may see of a post's author. */
+export const AUTHOR_FIELDS = "name avatar";
+
 const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true },

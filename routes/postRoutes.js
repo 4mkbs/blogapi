@@ -4,6 +4,7 @@ import {
   getPosts,
   getMyPosts,
   getMyPost,
+  getFeed,
   getCategories,
   getPost,
   getPostBySlug,
@@ -11,13 +12,25 @@ import {
   updatePost,
   deletePost,
 } from "../controllers/postController.js";
-import { protect } from "../middleware/authMiddleware.js";
+import { createComment, getComments } from "../controllers/commentController.js";
+import {
+  addReaction,
+  getBookmarks,
+  getReactions,
+  removeReaction,
+} from "../controllers/reactionController.js";
+import { optionalUser, protect } from "../middleware/authMiddleware.js";
+import { commentLimiter } from "../middleware/rateLimit.js";
 
 import {
   validateCreatePost,
+  validateComments,
   validateMyPosts,
+  validateNewComment,
+  validatePaging,
   validatePostId,
   validatePostQuery,
+  validateReaction,
   validateUpdatePost,
 } from "../middleware/validate.js";
 
@@ -30,8 +43,19 @@ router
 router.get("/categories", getCategories);
 router.get("/mine", protect, validateMyPosts, getMyPosts);
 router.get("/mine/:id", protect, validatePostId, getMyPost);
+router.get("/feed", protect, validatePaging, getFeed);
+router.get("/bookmarks", protect, validatePaging, getBookmarks);
 router.get("/slug/:slug", getPostBySlug);
 router.get("/:id/related", validatePostId, getRelatedPosts);
+router
+  .route("/:id/comments")
+  .get(validateComments, getComments)
+  .post(protect, validateNewComment, commentLimiter, createComment);
+router.get("/:id/reactions", optionalUser, validatePostId, getReactions);
+router
+  .route("/:id/reactions/:type")
+  .put(protect, validateReaction, addReaction)
+  .delete(protect, validateReaction, removeReaction);
 router
   .route("/:id")
   .get(validatePostId, getPost)

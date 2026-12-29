@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { REACTIONS } from "../models/reactionModel.js";
 import { body, matchedData, param, query, validationResult } from "express-validator";
 
 // Runs the given rules, answers 400 with every failed field, and exposes only
@@ -108,6 +109,10 @@ const validateNewDraft = validate(
 const newPost = Router().use(validateNewPost);
 const newDraft = Router().use(validateNewDraft);
 
+export const validateUserId = validate([
+  param("id").isMongoId().withMessage("Invalid user id"),
+]);
+
 // Drafts can be incomplete
 export const validateCreatePost = (req, res, next) =>
   (req.body?.status === "draft" ? newDraft : newPost)(req, res, next);
@@ -151,6 +156,36 @@ export const validateMessageUpdate = validate([
   body("read").isBoolean({ strict: true }).withMessage("Read must be true or false"),
 ]);
 
-export const validateMessageQuery = validate([
-  query("page").optional().isInt({ min: 1, max: 100000 }).withMessage("Invalid page").toInt(),
+export const validatePaging = validate(paging());
+
+const commentText = () => requiredText(body("text"), "Comment", 2000);
+const commentId = () => param("id").isMongoId().withMessage("Invalid comment id");
+const postId = () => param("id").isMongoId().withMessage("Invalid post id");
+
+export const validateComments = validate([postId(), ...paging()]);
+
+export const validateNewComment = validate([
+  postId(),
+  commentText(),
+  body("parent").optional({ values: "null" }).isString().bail().isMongoId().withMessage("Invalid comment id"),
+]);
+
+export const validateCommentId = validate([commentId()]);
+export const validateCommentUpdate = validate([commentId(), commentText()]);
+
+export const validateReaction = validate([
+  postId(),
+  param("type").isIn(REACTIONS).withMessage("Invalid reaction"),
+]);
+
+export const validateFollow = validate([
+  param("type").isIn(["author", "tag"]).withMessage("Invalid type"),
+  param("target")
+    .trim()
+    .isLength({ min: 1, max: 30 })
+    .withMessage("Invalid tag")
+    .bail()
+    .if(param("type").equals("author"))
+    .isMongoId()
+    .withMessage("Invalid author id"),
 ]);

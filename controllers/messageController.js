@@ -1,4 +1,5 @@
 import Message from "../models/messageModel.js";
+import { pageOf } from "../services/pages.js";
 
 const PAGE_SIZE = 20;
 
@@ -8,16 +9,15 @@ export const createMessage = async (req, res) => {
 };
 
 export const getMessages = async (req, res) => {
-  const { page = 1 } = req.valid;
-  const [messages, total, unread] = await Promise.all([
-    Message.find()
-      .sort({ createdAt: -1, _id: -1 })
-      .skip((page - 1) * PAGE_SIZE)
-      .limit(PAGE_SIZE),
-    Message.countDocuments(),
+  const [{ items, pagination }, unread] = await Promise.all([
+    pageOf(Message, {}, {
+      page: req.valid.page,
+      limit: PAGE_SIZE,
+      build: (find) => find.sort({ createdAt: -1, _id: -1 }),
+    }),
     Message.countDocuments({ readAt: null }),
   ]);
-  res.json({ messages, unread, pagination: { page, total, hasNext: page * PAGE_SIZE < total } });
+  res.json({ messages: items, unread, pagination });
 };
 
 export const markMessage = async (req, res) => {
