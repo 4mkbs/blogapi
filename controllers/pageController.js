@@ -72,3 +72,34 @@ export const getSitemap = async (req, res) => {
         `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`
     );
 };
+
+/** The 30 newest posts for feed readers. */
+export const getRss = async (req, res) => {
+  const posts = await Post.find(PUBLIC)
+    .sort({ publishedAt: -1, _id: -1 })
+    .limit(30)
+    .select("title slug excerpt category publishedAt author")
+    .populate("author", "name");
+  // XML does not allow control characters, not even escaped
+  const text = (value) => escape(String(value).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ""));
+  const items = posts.map(
+    ({ title, slug, excerpt, category, publishedAt, author }) =>
+      `<item><title>${text(title)}</title>` +
+      `<link>${text(postUrl(slug))}</link><guid>${text(postUrl(slug))}</guid>` +
+      (excerpt ? `<description>${text(excerpt)}</description>` : "") +
+      (category ? `<category>${text(category)}</category>` : "") +
+      (author ? `<dc:creator>${text(author.name)}</dc:creator>` : "") +
+      (publishedAt ? `<pubDate>${publishedAt.toUTCString()}</pubDate>` : "") +
+      `</item>`
+  );
+  res.set("Cache-Control", "public, max-age=900");
+  res
+    .type("application/rss+xml")
+    .send(
+      `<?xml version="1.0" encoding="UTF-8"?>\n` +
+        `<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel>` +
+        `<title>mkbs.media</title><link>${text(clientUrl())}/</link>` +
+        `<description>বাংলা ব্লগ</description><language>bn</language>\n` +
+        `${items.join("\n")}\n</channel></rss>\n`
+    );
+};

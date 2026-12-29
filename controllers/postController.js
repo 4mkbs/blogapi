@@ -7,7 +7,6 @@ import { removePosts } from "../services/remove.js";
 import { matching } from "../services/text.js";
 import { isAllowedCategory } from "../services/categories.js";
 
-
 const errorMessage = (error) =>
   Object.values(error.errors ?? {})[0]?.message ?? "Something went wrong";
 
@@ -148,6 +147,19 @@ export const getRelatedPosts = async (req, res) => {
   res.json(related);
 };
 
+/** The posts of the same series, in reading order. Empty if the post is in none. */
+export const getSeries = async (req, res) => {
+  const post = await Post.findOne({ _id: req.valid.id, ...PUBLIC }).select("author series");
+  if (!post) return res.status(404).json({ message: "Post not found" });
+  if (!post.series) return res.json([]);
+  res.json(
+    await Post.find({ author: post.author, series: post.series, ...PUBLIC })
+      .select("title slug")
+      .sort({ publishedAt: 1, _id: 1 })
+      .limit(100)
+  );
+};
+
 export const updatePost = async (req, res) => {
   try {
     const post = await Post.findById(req.params.id);
@@ -169,6 +181,7 @@ export const updatePost = async (req, res) => {
       "category",
       "tags",
       "excerpt",
+      "series",
     ];
     fields.forEach((f) => {
       if (req.valid[f] !== undefined) post[f] = req.valid[f];

@@ -5,6 +5,7 @@ import {
   getPosts,
   getMyPosts,
   getMyPost,
+  getSeries,
   getFeed,
   getCategories,
   getPost,
@@ -20,8 +21,9 @@ import {
   getReactions,
   removeReaction,
 } from "../controllers/reactionController.js";
+import { addView, getStats } from "../controllers/statsController.js";
 import { optionalUser, protect, requireVerified } from "../middleware/authMiddleware.js";
-import { commentLimiter } from "../middleware/rateLimit.js";
+import { commentLimiter, viewLimiter } from "../middleware/rateLimit.js";
 
 import {
   validateCreatePost,
@@ -48,8 +50,11 @@ router.get("/mine", protect, validateMyPosts, getMyPosts);
 router.get("/mine/:id", protect, validatePostId, getMyPost);
 router.get("/feed", protect, validatePaging, getFeed);
 router.get("/bookmarks", protect, validatePaging, getBookmarks);
+router.get("/stats", protect, getStats);
 router.get("/slug/:slug", getPostBySlug);
 router.get("/:id/related", validatePostId, getRelatedPosts);
+router.get("/:id/series", validatePostId, getSeries);
+router.post("/:id/view", validatePostId, viewLimiter, optionalUser, addView);
 router
   .route("/:id/comments")
   .get(validateComments, getComments)

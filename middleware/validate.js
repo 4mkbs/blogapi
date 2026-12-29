@@ -79,6 +79,7 @@ const postRules = (textRule) => [
   textRule(body("content"), "Content", 100000),
   text(body("excerpt").optional({ values: "null" }), "Excerpt", 500),
   text(body("category").optional({ values: "null" }), "Category", 50),
+  text(body("series").optional({ values: "null" }), "Series", 100),
   optionalUrl("coverImage", "Cover image"),
   body("tags")
     .optional({ values: "null" })

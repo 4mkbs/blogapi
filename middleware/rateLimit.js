@@ -16,6 +16,7 @@ export const uploadLimiter = limiter("upload", 60, 60, "Too many uploads, please
 export const commentLimiter = limiter("comment", 10, 30, "Too many comments, please try again later");
 export const emailLimiter = limiter("email", 60, 10, "Too many emails, please try again later");
 export const reportLimiter = limiter("report", 60, 20, "Too many reports, please try again later");
+export const viewLimiter = limiter("view", 60, 200, "Too many requests, please try again later");
 export const messageLimiter = limiter(
   "message",
   60,

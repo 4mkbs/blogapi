@@ -34,6 +34,8 @@ const postSchema = new mongoose.Schema(
       ref: "User",
       required: true,
     },
+    // Posts by one author with the same series name belong together, oldest first
+    series: { type: String },
     // A moderator can hide a post. Only its author still sees it.
     status: { type: String, enum: ["draft", "published", "hidden"], default: "published" },
     // When it was first published. Going back to a draft keeps it.
@@ -68,6 +70,7 @@ postSchema.pre("save", async function () {
 
 // The public list, and an author's own list
 postSchema.index({ publishedAt: -1, _id: -1 });
+postSchema.index({ author: 1, series: 1, publishedAt: 1 });
 postSchema.index({ author: 1, updatedAt: -1 });
 
 // Add text index for search functionality

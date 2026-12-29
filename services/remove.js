@@ -7,13 +7,14 @@ import Report from "../models/reportModel.js";
 import Session from "../models/sessionModel.js";
 import Token from "../models/tokenModel.js";
 import User from "../models/userModel.js";
+import View from "../models/viewModel.js";
 
 /** Removes posts and everything that belongs to them. The posts go last, so it can be repeated. */
 export const removePosts = async (ids) => {
   const post = { $in: ids };
   const comments = await Comment.distinct("_id", { post });
   await Report.deleteMany({ target: { $in: [...ids, ...comments] } });
-  await Promise.all([Comment, Reaction, Notification].map((model) => model.deleteMany({ post })));
+  await Promise.all([Comment, Reaction, Notification, View].map((model) => model.deleteMany({ post })));
   await Post.deleteMany({ _id: post });
 };
 

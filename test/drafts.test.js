@@ -41,6 +41,9 @@ test("drafts and hidden posts are not public anywhere", async (t) => {
     const sitemap = await (await fetch(`${address.root}/sitemap.xml`)).text();
     assert.ok(sitemap.includes(open.slug) && !sitemap.includes(post.slug));
 
+    const rss = await (await fetch(`${address.root}/rss.xml`)).text();
+    assert.ok(rss.includes(open.slug) && !rss.includes("Secret"));
+
     assert.equal((await call("GET", `/posts/mine/${post.id}`, { token })).body.content, text.content);
     assert.equal((await call("GET", `/posts/mine/${post.id}`, { token: other.token })).status, 404);
     await post.deleteOne();

@@ -10,7 +10,7 @@ import commentRoutes from "../routes/commentRoutes.js";
 import followRoutes from "../routes/followRoutes.js";
 import notificationRoutes from "../routes/notificationRoutes.js";
 import mediaRoutes from "../routes/mediaRoutes.js";
-import { getPostPage, getSitemap } from "../controllers/pageController.js";
+import { getPostPage, getRss, getSitemap } from "../controllers/pageController.js";
 
 export default function createApp() {
   const app = express();
@@ -32,6 +32,7 @@ export default function createApp() {
   app.use("/api/media", mediaRoutes);
   app.get("/pages/post/:slug", getPostPage);
   app.get("/sitemap.xml", getSitemap);
+  app.get("/rss.xml", getRss);
 
   app.get("/", (req, res) => {
     res.send("API is running...");

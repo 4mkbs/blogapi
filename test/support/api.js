@@ -1,4 +1,5 @@
 import { after, before, beforeEach } from "node:test";
+import bcrypt from "bcrypt";
 import mongoose from "mongoose";
 import createApp from "../../config/createApp.js";
 import Post from "../../models/postModel.js";
@@ -8,6 +9,8 @@ import { startSession } from "../../services/sessions.js";
 process.env.JWT_SECRET = "test-secret";
 export const ORIGIN = "http://localhost:5173";
 const DB_URL = process.env.MONGODB_TEST_URI || "mongodb://127.0.0.1:27017";
+
+const PASSWORD = bcrypt.hash("password123", 10);
 
 /** Filled in before the first test: the API's address, without and with /api. */
 export const address = {};
@@ -52,7 +55,8 @@ export const call = async (method, path, { body, token, cookie, origin } = {}) =
 };
 
 export const createUser = async (name = "writer") => {
-  const user = await User.create({ name, email: `${name}@example.com`, password: "password123" });
+  // insertMany skips the hashing hook, which is slow on purpose
+  const [user] = await User.insertMany([{ name, email: `${name}@example.com`, password: await PASSWORD }]);
   const { accessToken, refreshToken } = await startSession(user);
   return { user, token: accessToken, cookie: `refreshToken=${refreshToken}` };
 };
