@@ -18,5 +18,6 @@ yarn-error.log*
 
 seed.js
 posts-backup-*.json
+blog-backup-*.json
 .local-db/
 .local-uploads/
