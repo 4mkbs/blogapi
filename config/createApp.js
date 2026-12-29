@@ -12,8 +12,7 @@ import notificationRoutes from "../routes/notificationRoutes.js";
 import mediaRoutes from "../routes/mediaRoutes.js";
 import { getPostPage, getRss, getSitemap } from "../controllers/pageController.js";
 
-export default function createApp() {
-  const app = express();
+export default function createApp(app = express()) {
   // One proxy (Vercel) sits in front, so rate limits see the client address
   app.set("trust proxy", 1);
   // Posts are public. Without credentials, other sites cannot use the cookie.
