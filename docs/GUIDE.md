@@ -49,7 +49,7 @@ To start again from nothing, stop the API, delete both folders and run `pnpm dev
 ## 3. Use it
 
 **As a reader**
-1. The home page shows 12 posts, the newest one big. More load by themselves as you scroll.
+1. The home page shows 12 posts with a big one in the middle. More load by themselves as you scroll.
 2. Click a category at the top to filter. Click a tag inside a post to filter by tag.
 3. Type in the search bar and press Enter. Search looks at the title, text, category and tags.
 4. Open a post. Related posts are below it, and the share buttons work on the live site.
