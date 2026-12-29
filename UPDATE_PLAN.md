@@ -16,6 +16,18 @@ Also fixed:
 - Public post responses included each author's email address.
 - Login and registration had no rate limit.
 
+## Repair the live data first
+
+Checked on 29 December 2026: opening any post on the live site shows an empty page.
+The reverted April version stored posts in a shape that neither the live code nor
+this branch can read. It may also have left a rule in the database that lets only
+one person without a username register.
+
+`pnpm migrate:posts` shows what it would change. `pnpm migrate:posts --apply` saves
+a backup file, then turns the content into HTML and the category and tag ids into
+names. Run both with the production `MONGO_URI`. The repaired posts also work with
+the version that is live now, so this can be done before deploying.
+
 ## Before deploying
 
 1. Deploy the API first and the client right after. With the new API, the old
@@ -36,11 +48,15 @@ Also fixed:
 - The dashboard loads posts page by page, and the share buttons work.
 - Tests, lint and build run on every pull request, with no lint errors.
 
+- The Tailwind theme was never loaded, so articles had no heading or code styles and
+  some buttons were white on white. A missing cover image now shows a default one.
+
 ## Known gaps, in priority order
 
 1. **Shared links have no preview.** The page is rendered in the browser, so
    Facebook and search engines see no title or image.
-2. **Rate limits live in process memory**, so on serverless they reset and are
+2. **The contact and newsletter forms do nothing.** What a visitor types is lost.
+3. **Rate limits live in process memory**, so on serverless they reset and are
    not shared.
 
 ## Milestones
