@@ -7,6 +7,8 @@
     "test": "node --test",
     "migrate:posts": "node scripts/migratePosts.js",
     "seed:posts": "node scripts/seedPosts.js",
+    "make:admin": "node scripts/makeAdmin.js",
+    "dev:local": "bash scripts/dev-local.sh",
     "start": "node server.js",
     "dev": "nodemon server.js"
   },

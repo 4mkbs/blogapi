@@ -113,3 +113,23 @@ export const validatePostQuery = validate([
     .withMessage("Limit must be between 1 and 50")
     .toInt(),
 ]);
+
+export const validateMessage = validate([
+  requiredText(body("name"), "Name", 100),
+  email(),
+  requiredText(body("subject"), "Subject", 200),
+  requiredText(body("message"), "Message", 5000),
+]);
+
+const messageId = () => param("id").isMongoId().withMessage("Invalid message id");
+
+export const validateMessageId = validate([messageId()]);
+
+export const validateMessageUpdate = validate([
+  messageId(),
+  body("read").isBoolean({ strict: true }).withMessage("Read must be true or false"),
+]);
+
+export const validateMessageQuery = validate([
+  query("page").optional().isInt({ min: 1, max: 100000 }).withMessage("Invalid page").toInt(),
+]);

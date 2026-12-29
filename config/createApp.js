@@ -3,6 +3,8 @@ import express from "express";
 import cors from "cors";
 import userRoutes from "../routes/userRoutes.js";
 import postRoutes from "../routes/postRoutes.js";
+import messageRoutes from "../routes/messageRoutes.js";
+import { getPostPage, getSitemap } from "../controllers/pageController.js";
 
 export default function createApp() {
   const app = express();
@@ -14,9 +16,22 @@ export default function createApp() {
   app.use(cookieParser());
   app.use("/api/users", userRoutes);
   app.use("/api/posts", postRoutes);
+  app.use("/api/messages", messageRoutes);
+  app.get("/pages/post/:slug", getPostPage);
+  app.get("/sitemap.xml", getSitemap);
 
   app.get("/", (req, res) => {
     res.send("API is running...");
+  });
+
+  app.use((req, res) => res.status(404).json({ message: "Not found" }));
+
+  // Express knows an error handler by its four parameters
+  app.use((error, req, res, next) => {
+    // Set by Express for problems with the request, such as broken JSON
+    const status = error.status >= 400 && error.status < 500 ? error.status : 500;
+    if (status === 500) console.error(error);
+    res.status(status).json({ message: status === 500 ? "Something went wrong" : "Invalid request" });
   });
 
   return app;

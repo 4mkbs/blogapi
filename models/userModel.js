@@ -8,6 +8,8 @@ const userSchema = new mongoose.Schema(
     password: { type: String, required: true },
     avatar: { type: String, default: null },
     bio: { type: String, default: null },
+    // Set with `pnpm make:admin`, never through the API
+    isAdmin: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

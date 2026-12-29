@@ -12,3 +12,7 @@ export const protect = async (req, res, next) => {
   }
   next();
 };
+
+/** Use after protect. */
+export const adminOnly = (req, res, next) =>
+  req.user.isAdmin ? next() : res.status(403).json({ message: "Only an admin can do this" });

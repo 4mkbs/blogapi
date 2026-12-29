@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
 import { after, before, beforeEach, test } from "node:test";
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import createApp from "../config/createApp.js";
+import Message from "../models/messageModel.js";
 import Post from "../models/postModel.js";
+import RateLimit from "../models/rateLimitModel.js";
 import Session from "../models/sessionModel.js";
 import User from "../models/userModel.js";
 import { migratePosts } from "../scripts/migratePosts.js";
+import { MongoRateLimitStore } from "../services/rateLimitStore.js";
 import { startSession } from "../services/sessions.js";
 
 process.env.JWT_SECRET = "test-secret";
@@ -31,7 +35,7 @@ after(async () => {
 });
 
 beforeEach(async () => {
-  await Promise.all([Post.deleteMany({}), User.deleteMany({}), Session.deleteMany({})]);
+  await Promise.all([Post, User, Session, Message, RateLimit].map((model) => model.deleteMany({})));
 });
 
 const call = async (method, path, { body, token, cookie, origin } = {}) => {
@@ -330,4 +334,103 @@ test("the April data is repaired once, and only with apply", async () => {
 
   const again = await migratePosts({ apply: true, backup: () => assert.fail("nothing to back up") });
   assert.deepEqual([again.posts, again.indexesToDrop], [[], []]);
+});
+
+const letter = { name: "Rahim", email: "rahim@example.com", subject: "Hello", message: "Nice blog" };
+
+test("anyone can send a message, but only an admin can read it", async () => {
+  const sent = await call("POST", "/messages", { body: { ...letter, readAt: "2020-01-01" } });
+  assert.equal(sent.status, 201);
+  assert.equal((await call("POST", "/messages", { body: { ...letter, message: " " } })).status, 400);
+
+  const { user, token } = await createUser();
+  const { _id } = await Message.findOne();
+  for (const [method, path, body] of [
+    ["GET", "/messages"],
+    ["PATCH", `/messages/${_id}`, { read: true }],
+    ["DELETE", `/messages/${_id}`],
+  ]) {
+    assert.equal((await call(method, path, { body })).status, 401);
+    assert.equal((await call(method, path, { body, token })).status, 403);
+  }
+
+  // Nobody can make themselves an admin
+  await call("PUT", "/users/profile", { token, body: { name: "Me", isAdmin: true } });
+  assert.equal((await User.findById(user._id)).isAdmin, false);
+
+  await user.updateOne({ isAdmin: true });
+  const inbox = (await call("GET", "/messages", { token })).body;
+  assert.equal(inbox.unread, 1);
+  assert.equal(inbox.messages[0].message, letter.message);
+  await call("PATCH", `/messages/${_id}`, { token, body: { read: true } });
+  assert.equal((await call("GET", "/messages", { token })).body.unread, 0);
+  assert.equal((await call("DELETE", `/messages/${_id}`, { token })).status, 200);
+  assert.equal((await call("DELETE", `/messages/${_id}`, { token })).status, 404);
+});
+
+test("one visitor can send five messages an hour", async () => {
+  const statuses = [];
+  for (let i = 0; i < 6; i += 1) {
+    statuses.push((await call("POST", "/messages", { body: letter })).status);
+  }
+  assert.deepEqual(statuses, [201, 201, 201, 201, 201, 429]);
+  assert.equal(await Message.countDocuments(), 5);
+});
+
+test("rate limits count parallel requests once each and start again later", async () => {
+  // Two stores stand for two server instances
+  const stores = [new MongoRateLimitStore("t"), new MongoRateLimitStore("t")];
+  stores.forEach((store) => store.init({ windowMs: 60_000 }));
+  const results = await Promise.all(
+    Array.from({ length: 20 }, (_, i) => stores[i % 2].increment("ip"))
+  );
+  assert.deepEqual(
+    results.map((r) => r.totalHits).sort((a, b) => a - b),
+    Array.from({ length: 20 }, (_, i) => i + 1)
+  );
+  await RateLimit.updateOne({ _id: "t:ip" }, { resetAt: new Date(Date.now() - 1) });
+  assert.equal((await stores[0].increment("ip")).totalHits, 1);
+});
+
+test("post pages carry safe preview tags, and the sitemap lists posts", async (t) => {
+  const page = "<html><head><title>mkbs.media</title></head><body>app</body></html>";
+  const client = createServer((req, res) => res.end(page)).listen(0);
+  process.env.CLIENT_URL = `http://127.0.0.1:${client.address().port}`;
+  t.after(() => {
+    delete process.env.CLIENT_URL;
+    client.close();
+  });
+  const { user } = await createUser();
+  const post = await Post.create({
+    title: 'বাংলা $& "</title><script>x</script>',
+    content: "Hello",
+    coverImage: "https://example.com/a.jpg?a=1&b=2",
+    author: user._id,
+  });
+  const root = url.replace("/api", "");
+  const res = await fetch(`${root}/pages/post/${encodeURIComponent(post.slug)}`);
+  const html = await res.text();
+  assert.equal(res.status, 200);
+  assert.match(html, /<title>বাংলা \$&amp; &quot;&lt;\/title&gt;/);
+  assert.ok(!html.includes("<script>"));
+  assert.match(html, /og:image" content="https:\/\/example.com\/a.jpg\?a=1&amp;b=2"/);
+  assert.match(html, /<body>app<\/body>/);
+
+  const missing = await fetch(`${root}/pages/post/nothing`);
+  assert.equal(missing.status, 404);
+  assert.equal(await missing.text(), page);
+
+  const sitemap = await (await fetch(`${root}/sitemap.xml`)).text();
+  assert.ok(sitemap.includes(`/post/${encodeURIComponent(post.slug)}</loc>`));
+});
+
+test("unknown addresses and broken JSON get a JSON answer", async () => {
+  assert.equal((await call("GET", "/nothing")).status, 404);
+  const res = await fetch(`${url}/users/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{",
+  });
+  assert.equal(res.status, 400);
+  assert.deepEqual(await res.json(), { message: "Invalid request" });
 });

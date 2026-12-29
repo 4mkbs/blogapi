@@ -4,7 +4,7 @@ Covers this repo (`blogapi`) and the client (`blog`).
 
 ## Resume claims compared with the code
 
-| Claim | Before | On `fix/resume-claims` |
+| Claim | Before | On `dev` |
 |---|---|---|
 | Structured validation middleware | None | `middleware/validate.js` on every route that takes input |
 | Search, category and tag filtering | In the API, but the client filtered demo posts in the browser | Search and filters run in the API over all posts, with controls in the UI |
@@ -30,6 +30,8 @@ the version that is live now, so this can be done before deploying.
 
 ## Before deploying
 
+The full order of steps is in [docs/GUIDE.md](docs/GUIDE.md).
+
 1. Deploy the API first and the client right after. With the new API, the old
    client signs people out after 15 minutes. Everyone has to sign in once.
 2. If the client's address is not `https://mkbsblog.vercel.app`, set `CLIENT_URL`
@@ -50,21 +52,20 @@ the version that is live now, so this can be done before deploying.
 
 - The Tailwind theme was never loaded, so articles had no heading or code styles and
   some buttons were white on white. A missing cover image now shows a default one.
+- Shared links have a title and picture, and there is a sitemap.
+- The contact form saves messages, and admins can read them. The newsletter form and
+  the links that led nowhere are gone.
+- Rate limits are counted in MongoDB, so all server instances share them.
+- Unknown addresses show a "not found" page. Titles with `&` display correctly.
 
-## Known gaps, in priority order
+## Known gaps
 
-1. **Shared links have no preview.** The page is rendered in the browser, so
-   Facebook and search engines see no title or image.
-2. **The contact and newsletter forms do nothing.** What a visitor types is lost.
-3. **Rate limits live in process memory**, so on serverless they reset and are
-   not shared.
-
-## Milestones
-
-| Milestone | Done when |
-|---|---|
-| 1. Editor | Markdown with preview, drafts and autosave |
-| 2. SEO | Server-rendered posts with Open Graph tags and a sitemap |
+1. **No drafts or autosave.** Publishing is immediate.
+2. **Email addresses are not verified** and there is no password reset. Both need an
+   email service.
+3. **Admins get no email** about a new contact message.
+4. **Article text is still rendered in the browser.** Only the title, summary and
+   picture are in the page that crawlers read.
 
 This is the most common kind of portfolio project, so put time into the new
 projects before these.

@@ -1,9 +1,20 @@
 import { rateLimit } from "express-rate-limit";
+import { MongoRateLimitStore } from "../services/rateLimitStore.js";
 
-export const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 20,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { message: "Too many attempts, please try again later" },
-});
+const limiter = (name, minutes, limit, message) =>
+  rateLimit({
+    windowMs: minutes * 60 * 1000,
+    limit,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message },
+    store: new MongoRateLimitStore(name),
+  });
+
+export const authLimiter = limiter("auth", 15, 20, "Too many attempts, please try again later");
+export const messageLimiter = limiter(
+  "message",
+  60,
+  5,
+  "Too many messages, please try again later"
+);

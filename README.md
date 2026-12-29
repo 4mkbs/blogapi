@@ -1,6 +1,8 @@
 # Blog API
 
-Express + MongoDB backend for the blog platform.
+Express + MongoDB backend for the [blog](https://github.com/4mkbs/blog).
+
+**[Step-by-step guide](docs/GUIDE.md):** run, use, test and publish both parts.
 
 ## Overview
 
@@ -24,7 +26,7 @@ This API provides:
 
 ## Prerequisites
 
-- Node.js 18+
+- Node.js 22+
 - MongoDB instance (local or Atlas)
 
 ## Setup
@@ -32,7 +34,7 @@ This API provides:
 1. Install dependencies:
 
 ```bash
-npm install
+pnpm install
 ```
 
 2. Create .env file:
@@ -48,23 +50,29 @@ NODE_ENV=development
 3. Run API server:
 
 ```bash
-npm run dev
+pnpm dev
 ```
 
 API runs on http://localhost:5000
 
 ## Available Scripts
 
-- npm run start: Start server with node
-- npm run dev: Start server with nodemon
-- npm test: API tests. Uses database `blogapi_test` on MONGODB_TEST_URI (default: local MongoDB)
-- npm run seed:posts: Add the demo posts; never deletes anything
+- pnpm start: Start server with node
+- pnpm dev: Start server with nodemon
+- pnpm test: API tests. Uses database `blogapi_test` on MONGODB_TEST_URI (default: local MongoDB)
+- pnpm seed:posts: Add the demo posts; never deletes anything
+- pnpm dev:local: Start the API with its own local database and the demo posts; ignores .env
+- pnpm make:admin <email>: Let a registered person read the contact messages
+- pnpm migrate:posts: Show what the repair of April 2026 posts would change; add --apply to do it
 
 ## Base Routes
 
 - GET /: API health message
 - /api/users: User/auth routes
 - /api/posts: Post routes
+- /api/messages: Contact form messages
+- GET /pages/post/:slug: The client's page with the post's preview tags
+- GET /sitemap.xml
 
 ## User Endpoints
 
@@ -91,6 +99,13 @@ API runs on http://localhost:5000
 - POST /api/posts (protected)
 - PUT /api/posts/:id (protected)
 - DELETE /api/posts/:id (protected)
+
+## Message Endpoints
+
+- POST /api/messages: anyone, at most 5 an hour per address
+- GET /api/messages (admin)
+- PATCH /api/messages/:id (admin): `{ "read": true }`
+- DELETE /api/messages/:id (admin)
 
 ## Search Behavior
 

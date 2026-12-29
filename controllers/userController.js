@@ -18,6 +18,7 @@ const sendSession = (res, status, user, tokens) => {
     email: user.email,
     avatar: user.avatar,
     bio: user.bio,
+    isAdmin: user.isAdmin,
     token: tokens.accessToken,
   });
 };
@@ -34,7 +35,7 @@ export const registerUser = async (req, res) => {
     const user = await User.create({ name, email, password });
     sendSession(res, 201, user, await startSession(user));
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: "Something went wrong" });
   }
 };
 
@@ -69,7 +70,7 @@ export const getProfile = async (req, res) => {
     if (!user) return res.status(404).json({ message: "User not found" });
     res.json(user);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: "Something went wrong" });
   }
 };
 
@@ -84,6 +85,6 @@ export const updateProfile = async (req, res) => {
     if (!user) return res.status(404).json({ message: "User not found" });
     res.json(user);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: "Something went wrong" });
   }
 };
