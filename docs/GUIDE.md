@@ -59,6 +59,8 @@ To start again from nothing, stop the API, delete both folders and run `pnpm dev
    answers and new followers.
 7. The site starts light or dark like your device. The moon or sun button at the top
    changes it, and your choice is remembered. `/rss.xml` is the feed for RSS readers.
+8. **EN** or **বাং** at the top changes the language of the site. It starts in Bangla. Posts
+   stay in the language they were written in, and so do emails.
 
 **As a writer**
 1. Menu > রেজিস্টার. The password needs at least 8 characters.
