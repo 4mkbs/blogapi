@@ -58,14 +58,18 @@ The full order of steps is in [docs/GUIDE.md](docs/GUIDE.md).
 - Rate limits are counted in MongoDB, so all server instances share them.
 - Unknown addresses show a "not found" page. Titles with `&` display correctly.
 
+## Done in the community round
+
+Drafts with autosave, a text editor, picture upload, comments, likes, bookmarks, follows,
+notifications, email verification, password reset, account deletion, roles, reports, an
+admin panel, series, statistics, RSS and dark colours.
+
 ## Known gaps
 
-1. **No drafts or autosave.** Publishing is immediate.
-2. **Email addresses are not verified** and there is no password reset. Both need an
-   email service.
-3. **Admins get no email** about a new contact message.
-4. **Article text is still rendered in the browser.** Only the title, summary and
+1. **Pictures are never deleted from storage**, also not with the post or account.
+2. **Admins get no email** about reports or contact messages.
+3. **Article text is still rendered in the browser.** Only the title, summary and
    picture are in the page that crawlers read.
-
-This is the most common kind of portfolio project, so put time into the new
-projects before these.
+4. **Views can be inflated** by someone who tries. They are a hint, not an audited number.
+5. **Parts of the site are still in English**, such as About, Help and Privacy.
+6. **No AI features.** They need a paid API key.

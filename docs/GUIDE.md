@@ -40,8 +40,8 @@ pnpm dev
 
 Open http://localhost:5173. Press `Ctrl+C` in both terminals to stop.
 
-The local data stays in `blogapi/.local-db`. To start again from nothing, stop the
-API, delete that folder and run `pnpm dev:local` again.
+The local data stays in `blogapi/.local-db`, and pictures in `blogapi/.local-uploads`.
+To start again from nothing, stop the API, delete both folders and run `pnpm dev:local` again.
 
 > `pnpm dev` in `blogapi` uses the database in `.env`. If that is the live database,
 > everything you do changes the live blog. Use `pnpm dev:local` for trying things.
@@ -54,20 +54,29 @@ API, delete that folder and run `pnpm dev:local` again.
 3. Type in the search bar and press Enter. Search looks at the title, text, category and tags.
 4. Open a post. Related posts are below it, and the share buttons work on the live site.
 5. **Contact** in the footer sends a message to the blog's admin.
+6. With an account you can like, save, comment, reply, report, and follow authors and
+   tags. **আপনার ফিড** on the home page shows what you follow, and the bell shows
+   answers and new followers.
+7. Menu > গাঢ় রং switches to dark colours. `/rss.xml` is the feed for RSS readers.
 
 **As a writer**
-1. Menu (top right) > রেজিস্টার. The password needs at least 8 characters.
-2. Menu > ড্যাশবোর্ড. Title and content are required. Tags are separated by commas.
-   The cover image is the web address of a picture.
-3. Content can be plain text or simple HTML (`<h2>`, `<p>`, `<ul>`, `<a>`, `<img>`,
-   `<pre>`). Open প্রিভিউ to see how it will look.
-4. প্রকাশ করুন publishes at once. There are no drafts.
-5. এডিট and মুছুন change or delete a post. Only its author can do this.
-6. Menu > প্রোফাইল changes your name, picture and bio.
+1. Menu > রেজিস্টার. The password needs at least 8 characters.
+2. Confirm your email address with the link you get. **On your own computer no email is
+   sent: the link is printed in terminal 1.** Until then you can write drafts, but not
+   publish or comment.
+3. Menu > ✍️ নতুন লেখা. The draft saves itself while you write.
+4. The buttons above the text add headings, bold, lists, quotes, code, links and
+   pictures. Pictures can also be pasted or dropped. They are made smaller first.
+5. Below the text: cover picture, category, tags, series and summary. Posts of yours
+   with the same series name link to each other.
+6. প্রকাশ করুন makes it public. Later changes to a public post stay on your computer
+   until you press আপডেট করুন. ড্রাফটে ফেরান takes it offline again.
+7. Menu > আমার লেখা lists your posts and drafts, and পরিসংখ্যান shows views, likes and
+   comments.
+8. Menu > প্রোফাইল: name, picture, bio, password, and deleting the account.
 
 **As the admin**
-1. Register on the site first.
-2. Make that account an admin. For the local database:
+1. Register on the site first, then make that account an admin:
 
    ```bash
    cd blogapi
@@ -75,8 +84,18 @@ API, delete that folder and run `pnpm dev:local` again.
    ```
 
    Without `MONGO_URI=...` it uses the database in `.env`.
-3. Reload the site. Menu > বার্তা now shows the contact messages. No email is sent,
-   so look there from time to time.
+2. Reload the site. Menu > 🛡️ পরিচালনা has everything:
+
+| Part | What you can do | Who |
+|---|---|---|
+| রিপোর্ট | Hide the post, delete the comment, or close the report | editor, admin |
+| লেখা | Hide a post or show it again. Drafts of others are never visible | editor, admin |
+| ক্যাটেগরি | The list authors choose from. While it is empty, any name is allowed | editor, admin |
+| সদস্য | Give roles, suspend an account | admin |
+| যোগাযোগের বার্তা | Read contact messages. No email is sent, so look from time to time | admin |
+
+Suspending an account signs the person out at once. Their posts stay public until
+you hide them.
 
 ## 4. Test it
 
@@ -87,7 +106,7 @@ cd blogapi
 MONGODB_TEST_URI=mongodb://127.0.0.1:27018 pnpm test
 ```
 
-They only use a database called `blogapi_test` and delete it afterwards.
+They only use databases whose names start with `blogapi_test_` and delete them afterwards.
 
 ```bash
 cd client
@@ -101,10 +120,15 @@ pnpm build
 |---|---|
 | Open any post | Title, picture and text appear |
 | Search for `ক্রিকেট` | At least one post |
-| Register, then reload the page | Still signed in |
-| Publish a post without a title | An error, and your text is still there |
-| Publish a post, edit it, delete it | A message after each step |
-| Sign in as a second person | The first person's posts are not in the dashboard |
+| Register, then reload the page | Still signed in, and asked to confirm the email |
+| Publish before confirming the email | Refused, and the draft is kept |
+| Write, wait two seconds, reload | The text is still there |
+| Add a picture from the computer | It appears in the text |
+| Look for a draft on the home page, signed out | It is not there |
+| Publish, edit, delete | Each works |
+| Comment as a second person | The writer's bell shows 1 |
+| Report a post, open পরিচালনা as admin, hide it | Its address says it was not found |
+| পাসওয়ার্ড ভুলে গেছেন? on the sign-in page | A link in terminal 1, which works once |
 | Open `/dashboard` while signed out | The sign-in page |
 | Send a contact message | "Your message was sent"; the admin sees it |
 | Send six messages within an hour | The sixth is refused |
@@ -145,8 +169,15 @@ git switch dev
 The order matters.
 
 1. **Settings on Vercel, API project:** `MONGO_URI`, `JWT_SECRET` (long and random)
-   and `CLIENT_URL` (the address of the site, `https://mkbsblog.vercel.app`).
-2. **Repair the old posts**, needed once. The first command only shows what would change:
+   and `CLIENT_URL` (the address of the site, `https://mkbsblog.vercel.app`). Also:
+
+   | Setting | What for | Without it |
+   |---|---|---|
+   | `CLOUDINARY_URL` | Picture upload. On the dashboard of a free cloudinary.com account | Only picture addresses work |
+   | `SMTP_URL`, `MAIL_FROM` | Password reset and confirming addresses. From any email service that offers SMTP | Nobody has to confirm an address, and nobody can reset a password |
+
+   Do not set `UPLOAD_DIR` or `MAIL_CONSOLE` on Vercel. They are for your own computer.
+2. **Repair the old posts**, needed once. It also gives them a publication date. The first command only shows what would change:
 
    ```bash
    cd blogapi                 # .env must point to the live database
@@ -156,17 +187,22 @@ The order matters.
 3. Push the **API** to `main` and wait until Vercel is done.
 4. Push the **client** to `main` right after. Everyone has to sign in once more.
 5. `pnpm make:admin <email>` for your own account on the live database.
-6. Check the live site: open a post, sign in, send a contact message, and open
-   `/sitemap.xml`.
+6. In পরিচালনা > ক্যাটেগরি, add the categories that authors may choose from.
+7. Check the live site: open a post, sign in, write a draft with a picture, comment,
+   reset a password, send a contact message, and open `/sitemap.xml` and `/rss.xml`.
 
 If something is wrong, choose an earlier deployment in Vercel and click **Promote**.
-The repaired posts also work with the previous version.
+The repaired posts also work with the previous version, but **it knows no drafts: it
+would show everyone's drafts and hidden posts to the public**. After people have started
+using drafts, fix the problem forward instead of going back.
 
 ## 7. When something goes wrong
 
 | Problem | What to do |
 |---|---|
 | `The database did not start` | Read `blogapi/.local-db/mongod.log` |
+| Where is the confirmation email? | On your own computer it is printed in terminal 1 |
+| "ছবি আপলোড এখনো চালু হয়নি" | `CLOUDINARY_URL` is missing, or you started `pnpm dev` instead of `pnpm dev:local` |
 | `Port 5000 is in use` | Stop the other copy, or the program that uses the port |
 | "Failed to load posts" | The API is not running. Check terminal 1 |
 | "Origin not allowed" when signing in | `CLIENT_URL` on the API is not the address in the browser |

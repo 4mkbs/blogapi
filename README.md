@@ -8,13 +8,11 @@ Express + MongoDB backend for the [blog](https://github.com/4mkbs/blog).
 
 This API provides:
 
-- User registration and login with JWT auth
-- Protected profile read/update routes
-- CRUD operations for posts
-- Post slug support for SEO-friendly URLs
-- Related posts endpoint
-- Search with text index and regex fallback
-- Authorization checks for update/delete ownership
+- Accounts: sign-in with rotating refresh tokens, email verification, password reset, roles
+- Posts with drafts, series, picture upload, search, category and tag filters
+- Comments with replies, likes, bookmarks, follows, a personal feed and notifications
+- Moderation: reports, hidden posts, suspended accounts, a category list
+- Author statistics, RSS, sitemap and link previews
 
 ## Tech Stack
 
@@ -45,6 +43,7 @@ MONGO_URI=your_mongodb_connection_string
 JWT_SECRET=your_jwt_secret
 CLIENT_URL=http://localhost:5173
 NODE_ENV=development
+# Optional, see .env.example: CLOUDINARY_URL, SMTP_URL, MAIL_FROM
 ```
 
 3. Run API server:
@@ -59,53 +58,44 @@ API runs on http://localhost:5000
 
 - pnpm start: Start server with node
 - pnpm dev: Start server with nodemon
-- pnpm test: API tests. Uses database `blogapi_test` on MONGODB_TEST_URI (default: local MongoDB)
+- pnpm test: API tests. Uses databases named `blogapi_test_...` on MONGODB_TEST_URI (default: local MongoDB)
 - pnpm seed:posts: Add the demo posts; never deletes anything
 - pnpm dev:local: Start the API with its own local database and the demo posts; ignores .env
-- pnpm make:admin <email>: Let a registered person read the contact messages
+- pnpm make:admin <email>: Make a registered person an admin
 - pnpm migrate:posts: Show what the repair of April 2026 posts would change; add --apply to do it
 
-## Base Routes
+## Endpoints
 
-- GET /: API health message
-- /api/users: User/auth routes
-- /api/posts: Post routes
-- /api/messages: Contact form messages
-- GET /pages/post/:slug: The client's page with the post's preview tags
-- GET /sitemap.xml
+"User" needs `Authorization: Bearer <token>`. Lists take `page` and `limit`.
 
-## User Endpoints
-
-- POST /api/users/register
-- POST /api/users/login
-- POST /api/users/refresh: new access token; uses the cookie
-- POST /api/users/logout: end this session; uses the cookie
-- GET /api/users/profile (protected)
-- PUT /api/users/profile (protected)
-
-## Post Endpoints
-
-- GET /api/posts
-  - Query params:
-    - category
-    - tag
-    - search
-    - author
-    - page, limit: return `{ posts, pagination }` instead of a plain array
-- GET /api/posts/categories: categories in use, with post counts
-- GET /api/posts/slug/:slug
-- GET /api/posts/:id
-- GET /api/posts/:id/related
-- POST /api/posts (protected)
-- PUT /api/posts/:id (protected)
-- DELETE /api/posts/:id (protected)
-
-## Message Endpoints
-
-- POST /api/messages: anyone, at most 5 an hour per address
-- GET /api/messages (admin)
-- PATCH /api/messages/:id (admin): `{ "read": true }`
-- DELETE /api/messages/:id (admin)
+| Endpoint | Who | What |
+|---|---|---|
+| POST /api/users/register, /login | anyone | Start a session |
+| POST /api/users/refresh, /logout | cookie | New access token, end the session |
+| GET, PUT /api/users/profile | user | Own account |
+| PUT /api/users/password | user | Change it; signs out other devices |
+| DELETE /api/users/me | user | Delete the account and everything it made |
+| POST /api/users/password/forgot, /password/reset | anyone | Reset by email |
+| POST /api/users/verify, /verify/resend | anyone, user | Confirm the address |
+| GET /api/users/:id/public | anyone | Author page, never the email |
+| GET /api/posts | anyone | `category`, `tag`, `search`, `author`. With `page`: `{ posts, pagination }` |
+| GET /api/posts/categories, /categories/list | anyone | In use with counts; the list to choose from |
+| GET /api/posts/slug/:slug, /:id, /:id/related, /:id/series | anyone | Published posts |
+| POST /api/posts, PUT or DELETE /api/posts/:id | user | Own posts; `status` is `draft` or `published` |
+| GET /api/posts/mine, /mine/:id, /feed, /bookmarks, /stats | user | Own lists |
+| POST /api/posts/:id/view | anyone | Count a visit |
+| GET, POST /api/posts/:id/comments | anyone, user | `{ text, parent }` |
+| PUT, DELETE /api/comments/:id | user | Own comments |
+| GET /api/posts/:id/reactions, PUT or DELETE .../:type | anyone, user | `like` or `bookmark` |
+| GET /api/follows, PUT or DELETE /api/follows/:type/:target | user | `author` or `tag` |
+| GET /api/notifications, /unread, POST /read | user | |
+| POST /api/media | user | Raw JPG, PNG or WebP, at most 4 MB |
+| POST /api/reports | user | Report a post or comment |
+| /api/admin/reports, /posts, /comments, /categories | editor | Moderation |
+| /api/admin/users | admin | Roles and suspension |
+| POST /api/messages | anyone | Contact form, 5 an hour |
+| GET, PATCH, DELETE /api/messages | admin | |
+| GET /pages/post/:slug, /sitemap.xml, /rss.xml | anyone | For previews and search engines |
 
 ## Search Behavior
 
@@ -122,7 +112,8 @@ A text index is defined in the post model to support efficient full-text search.
 - Each refresh token works once. Using an old one again ends that session
 - Cookie routes accept only the client's `Origin` (`CLIENT_URL`, default `https://mkbsblog.vercel.app`)
 - Protected routes require `Authorization: Bearer <token>`
-- Update/delete post routes verify authenticated user and post ownership
+- Drafts and hidden posts are only visible to their author. Every public query uses `PUBLIC` from the post model
+- Email links are stored as hashes, work once and expire after an hour
 - Missing or invalid token returns unauthorized response
 
 ## Example Requests
