@@ -18,7 +18,8 @@ test("the server recovers when the database could not be reached at first", asyn
 
   process.env.MONGO_URI = "mongodb://127.0.0.1:1/x?serverSelectionTimeoutMS=200";
   assert.equal((await get()).status, 503);
-  process.env.MONGO_URI = `${process.env.MONGODB_TEST_URI}/blogapi_test_db`;
+  const base = process.env.MONGODB_TEST_URI || "mongodb://127.0.0.1:27017";
+  process.env.MONGO_URI = `${base}/blogapi_test_db`;
   const answers = await Promise.all([get(), get(), get()]);
   assert.deepEqual(answers.map((answer) => answer.status), [200, 200, 200]);
 });
